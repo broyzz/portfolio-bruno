@@ -210,5 +210,6 @@ def remover_mensagem(id_: str) -> dict:
     return {"ok": True}
 
 
-# No computador, os arquivos de public/ saem por aqui. Na Vercel, a CDN responde antes.
-app.mount("/", StaticFiles(directory=config.RAIZ / "public", check_dir=False), name="public")
+# No computador, os arquivos de public/ saem por aqui. Na Vercel, quem entrega é a CDN.
+if not config.NA_VERCEL:
+    app.mount("/", StaticFiles(directory=config.RAIZ / "public", check_dir=False), name="public")

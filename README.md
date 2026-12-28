@@ -10,9 +10,11 @@ Projeto inspirado na ideia do [portfólio do Enrique Ribeiro](https://github.com
 
 ## Como rodar (PowerShell)
 
-Requisito: [uv](https://docs.astral.sh/uv/).
+Requisitos: [Git](https://git-scm.com/) e [uv](https://docs.astral.sh/uv/). Sem o Git, baixe pelo botão **Code > Download ZIP**.
 
 ```powershell
+git clone https://github.com/broyzz/portfolio-bruno.git
+cd portfolio-bruno
 uv sync
 Copy-Item .env.example .env
 notepad .env        # preencha GEMINI_API_KEY e PAINEL_SENHA (12 caracteres ou mais)
@@ -52,7 +54,9 @@ uv run ruff format --check .
 uv run mypy
 ```
 
-Os testes não usam internet nem chave: um modelo falso faz o papel da IA e mente de propósito, para conferir se o código barra. As respostas com o Gemini real ainda não foram medidas. As mesmas verificações rodam no GitHub Actions a cada push.
+Os testes não usam internet nem chave: um modelo falso faz o papel da IA e mente de propósito, para conferir se o código barra. No GitHub Actions, as mesmas verificações rodam a cada push, e os testes do site rodam também em um PostgreSQL. Para fazer isso no computador, defina `TESTE_DATABASE_URL` com um banco só de teste, porque as tabelas dele são apagadas.
+
+Com o Gemini real, houve só um teste manual com cerca de quinze perguntas, sem medição de acerto.
 
 ## Como a IA é impedida de inventar
 
@@ -77,9 +81,12 @@ Se uma resposta do painel corrigir algo que aparece no site, como uma data, corr
 
 ## Como publicar na Vercel
 
-1. Importe o repositório na Vercel.
-2. Crie um PostgreSQL (o Neon, por exemplo) e copie o endereço de conexão.
-3. Cadastre `GEMINI_API_KEY`, `PAINEL_SENHA`, `DATABASE_URL` e, se quiser, `LIMITE_DIARIO`.
+1. Em [vercel.com/new](https://vercel.com/new), entre com o GitHub e importe este repositório (ou o seu fork).
+2. Antes de publicar, cadastre `GEMINI_API_KEY`, `PAINEL_SENHA` e, se quiser, `LIMITE_DIARIO`.
+3. Publique. Depois, na aba **Storage** do projeto, crie um banco **Neon** e conecte-o ao projeto. Ele preenche `DATABASE_URL`.
+4. Em **Deployments**, publique de novo para o site enxergar o banco.
+
+A cada push na `main`, a Vercel atualiza o site.
 
 As respostas dadas no painel do seu computador ficam no `dados.db` e não vão para o banco da nuvem.
 
