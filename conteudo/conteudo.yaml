@@ -145,7 +145,7 @@ projetos:
       pt: Não tem tela nem agendamento por horário e não foi testado com carga de produção.
       en: It has no UI or time-based scheduling and has not been tested under production load.
     tecnologias: Python, FastAPI, PostgreSQL, SQLAlchemy, JWT, Prometheus, Docker
-    detalhes: Tem permissões por papel (admin, operador e leitor), novas tentativas e separa falha técnica de falha de negócio.
+    detalhes: Tem permissões por papel (admin, operador e leitor), novas tentativas e separa falha técnica de falha de negócio. Não usa IA.
   - id: proj-sentinela
     nome: {pt: Sentinela, en: Sentinela}
     repo: sentinela
@@ -202,6 +202,7 @@ fatos:
   - {id: anos-tecnologias, titulo: Anos por tecnologia, fonte: Informado por Bruno, texto: "Anos de experiência: APIs REST 8 anos; AWS, Docker e Git 5 anos; FastAPI 4 anos; Azure 4 anos; arquitetura de solução 4 anos; IA generativa e agentes de IA 2 anos; Java 2 anos; full stack 2 anos; Node.js de 1 a 4 anos."}
   - {id: pratica-ia, titulo: IA na prática, fonte: Informado por Bruno, texto: "Bruno já usou LLMs via API em produção, RAG completo com embeddings e banco vetorial, Microsoft Copilot Studio, Langfuse ou LangSmith e MCP. Já liderou modernização de sistemas com IA."}
   - {id: pratica-geral, titulo: Outras experiências, fonte: Informado por Bruno, texto: "Bruno já trabalhou com microsserviços, AWS e Docker em produção, SSO e controle de acesso por perfil (RBAC), testes automatizados e CI/CD, dados geoespaciais, Kafka, Spark, Power Automate, Power Platform, VBA, SAP, TOTVS, Qlik e versões antigas do n8n. Também usou Python em ciência de dados e machine learning."}
+  - {id: projetos-ia, titulo: Projetos com IA, fonte: GitHub, texto: "Projetos pessoais que usam modelos de linguagem: RPA que se conserta, Consulta Legal, Contas a Pagar com Agentes, Sentinela, central-atendimento, suporte-autonomo, detetive-de-dados e bancada-de-modelos. MCP Brasil e minecraft-ia são servidores MCP: dão ferramentas a assistentes de IA, sem usar um modelo próprio. Os outros projetos não são de IA generativa."}
   - {id: nao-usou, titulo: O que ele não usou, fonte: Informado por Bruno, texto: "Bruno não sabe UiPath e nunca usou Ruby on Rails nem Go."}
   - {id: idiomas, titulo: Idiomas, fonte: Informado por Bruno, texto: "Português é a língua de trabalho. Em inglês, Bruno lê e escreve, mas ainda não fala. Em espanhol, lê, escreve e entende."}
   - {id: contratacao, titulo: Contratação, fonte: Informado por Bruno, texto: "Bruno tem disponibilidade imediata. Aceita CLT, PJ (tem MEI com CNPJ ativo) e cooperativa. Busca vagas de Tech Lead, desenvolvedor Python sênior, engenheiro de IA e RPA."}
