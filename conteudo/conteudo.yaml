@@ -1,0 +1,209 @@
+# Tudo o que o site mostra e o que a IA sabe sobre o Bruno.
+# Regra: só entra aqui o que é verdade e pode ser público. A IA não usa mais nada.
+# Campos com pt/en aparecem no site. "detalhes" vai só para a IA.
+
+pessoa:
+  nome: Bruno Oliveira Marques
+  email: contato.brunooliveiramarques@gmail.com
+  linkedin: https://www.linkedin.com/in/rpa-developer-bruno-oliveira-marques/
+  github: https://github.com/broyzz
+  cv: ""  # coloque o PDF em public/cv.pdf e escreva /cv.pdf aqui para o botão aparecer
+  cargo:
+    pt: Tech Lead e desenvolvedor Python sênior
+    en: Tech Lead and senior Python developer
+  resumo:
+    pt: Construo backends, robôs de RPA e agentes de IA. No Santander, minhas automações para relatórios financeiros tiveram impacto na casa de R$ 2 milhões mensais.
+    en: I build backends, RPA bots and AI agents. At Santander, my automations for financial reports had an impact of around R$ 2 million a month.
+  disponibilidade:
+    pt: Disponível para vagas remotas, ou híbridas na Grande São Paulo.
+    en: Open to remote roles, or hybrid ones in Greater São Paulo.
+
+experiencias:
+  - id: exp-btime
+    empresa: btime
+    periodo: {pt: fev. a ago. de 2026, en: Feb to Aug 2026}
+    cargo: {pt: Tech Lead e arquiteto de soluções, en: Tech Lead and Solutions Architect}
+    pontos:
+      pt:
+        - Coordenei a equipe técnica, do escopo à implantação, em contato direto com clientes.
+        - Desenhei sistemas de gestão SaaS com Backend as a Service.
+        - Criei assistentes com LLMs, incluindo a geração de documentação técnica.
+        - Entreguei automações em larga escala, com cruzamento de dados.
+      en:
+        - Coordinated the technical team from scoping to rollout, working directly with clients.
+        - Designed SaaS management systems on a Backend as a Service.
+        - Built LLM assistants, including one that generates technical documentation.
+        - Delivered large-scale automations that cross-check data.
+    detalhes: Atuou como prestador (contractor), em regime presencial. Tecnologias - Python, IA generativa (LLMs), RPA, arquitetura de software, bancos relacionais, low-code/no-code e integração de APIs. O período foi de fevereiro a agosto de 2026.
+  - id: exp-santander
+    empresa: Santander Brasil
+    periodo: {pt: ago. de 2022 a jan. de 2026, en: Aug 2022 to Jan 2026}
+    cargo: {pt: Desenvolvedor RPA Python e líder técnico, en: Python RPA developer and technical lead}
+    pontos:
+      pt:
+        - Cuidei do ciclo completo de robôs em Python para relatórios financeiros críticos.
+        - "Impacto na casa de R$ 2 milhões mensais, entre redução de despesas e lucro."
+        - Treinei novos membros da equipe e dei palestras e workshops internos de RPA.
+        - Defini e documentei padrões de desenvolvimento.
+      en:
+        - Owned the full life cycle of Python bots for critical financial reports.
+        - "Impact of around R$ 2 million a month, combining cost reduction and profit."
+        - Trained new team members and gave internal RPA talks and workshops.
+        - Defined and documented development standards.
+    detalhes: Tempo integral, 3 anos e 6 meses. Tecnologias - Python, Selenium, Pandas, integração de APIs, SQL, PyAutoGUI e AutoIt. Também usou Pipefy no Santander. Fez a ponte entre requisitos técnicos e metas de negócio.
+  - id: exp-foxtime
+    empresa: Foxtime Recursos Humanos
+    periodo: {pt: abr. a ago. de 2022, en: Apr to Aug 2022}
+    cargo: {pt: Desenvolvedor RPA, en: RPA developer}
+    pontos:
+      pt: ["Automatizei em Python processos manuais de operações bancárias que dependiam de sistemas legados."]
+      en: ["Automated manual banking operations that depended on legacy systems, using Python."]
+    detalhes: Tempo integral. Tecnologias - Python, Selenium, SQL e integração com sistemas legados.
+  - id: exp-gps
+    empresa: Grupo GPS
+    periodo: {pt: out. de 2018 a fev. de 2020, en: Oct 2018 to Feb 2020}
+    cargo: {pt: Estagiário de desenvolvimento de software, en: Software development intern}
+    pontos:
+      pt: ["Corrigi e melhorei sistemas internos com ASP.NET MVC, JavaScript, jQuery e SQL Server."]
+      en: ["Fixed and improved internal systems with ASP.NET MVC, JavaScript, jQuery and SQL Server."]
+    detalhes: Estágio. Também atendeu usuários internos e externos.
+  - id: exp-enterprise
+    empresa: Enterprise Comércio e Tecnologia em Sistemas
+    periodo: {pt: mai. a set. de 2018, en: May to Sep 2018}
+    cargo: {pt: Estagiário de suporte de TI, en: IT support intern}
+    pontos:
+      pt: ["Implantei sistemas em clientes, levantei requisitos e mapeei processos."]
+      en: ["Rolled out systems at client sites, gathered requirements and mapped processes."]
+    detalhes: Estágio. Foi o primeiro trabalho na área de tecnologia.
+  - id: exp-caixa
+    empresa: Caixa Econômica Federal
+    periodo: {pt: jan. a dez. de 2015, en: Jan to Dec 2015}
+    cargo: {pt: Estagiário bancário, en: Banking intern}
+    pontos:
+      pt: ["Apoiei as operações do dia a dia e o atendimento ao cliente."]
+      en: ["Supported daily operations and customer service."]
+    detalhes: Estágio fora da área de tecnologia.
+
+formacao:
+  pt: Bacharelado em Sistemas de Informação, Faculdades Integradas Campos Salles, 2017 a 2020
+  en: Bachelor's degree in Information Systems, Faculdades Integradas Campos Salles, 2017 to 2020
+
+# medido: o que foi testado de verdade. limite: o que ainda não foi. Os dois aparecem no site.
+projetos:
+  - id: proj-rpa-autocorrecao
+    nome: {pt: RPA que se conserta, en: Self-repairing RPA}
+    repo: rpa-autocorrecao
+    texto:
+      pt: Quando o site muda e o robô para, ele investiga a falha, testa um conserto e só aplica depois que uma pessoa aprova.
+      en: When a website changes and the bot stops, it investigates the failure, tests a fix and applies it only after a person approves.
+    medido:
+      pt: 15 de 15 consertos corretos com o Gemini, e nenhum conserto errado passou no teste.
+      en: 15 of 15 correct fixes with Gemini, and no wrong fix passed the test.
+    limite:
+      pt: São 20 quebras criadas para o projeto, em um site de demonstração próprio e em uma rodada.
+      en: The 20 breakages were created for the project, on its own demo site, in a single run.
+    tecnologias: Python, Playwright, LangGraph, FastAPI, PostgreSQL, Docker
+    detalhes: A IA só sugere qual elemento usar; permissões, teste e aprovação ficam no código. Os outros 5 casos foram escalados corretamente para uma pessoa. Depois da aprovação, a correção pode virar um pull request. A pausa sobrevive a reinícios.
+  - id: proj-consulta-legal
+    nome: {pt: Consulta Legal, en: Legal Q&A}
+    repo: consulta-legal
+    texto:
+      pt: Responde perguntas sobre o CDC e a CLT citando o artigo usado. Se a lei não traz a resposta, diz "não encontrei".
+      en: Answers questions about two Brazilian laws, citing the article used. If the law has no answer, it says so.
+    medido:
+      pt: O artigo certo aparece entre os 5 primeiros em 85% de 40 perguntas. Recusou as 10 perguntas sem resposta na lei.
+      en: The right article is in the top 5 for 85% of 40 questions. It declined all 10 questions the law does not answer.
+    limite:
+      pt: As perguntas não tiveram revisão humana, e a medição de fidelidade está incompleta.
+      en: The questions had no human review, and the faithfulness measurement is incomplete.
+    tecnologias: Python, FastAPI, PostgreSQL, pgvector, RAG, Gemini, Docker
+    detalhes: Usa busca híbrida (sentido e palavra) com reranking. O código descarta a resposta que cita algo fora da base. Com o Gemini, citou o artigo esperado em 34 de 40 perguntas e recusou as outras 6.
+  - id: proj-contas-a-pagar
+    nome: {pt: Contas a Pagar com Agentes, en: Accounts Payable Agents}
+    repo: contas-a-pagar-agentes
+    texto:
+      pt: Seis agentes conferem a nota de um fornecedor e indicam pagar, pedir correção, escalar ou bloquear.
+      en: Six agents check a supplier invoice and recommend paying, asking for a correction, escalating or blocking.
+    medido:
+      pt: 20 de 22 tratativas certas, com um modelo simulado.
+      en: 20 of 22 correct outcomes, with a simulated model.
+    limite:
+      pt: As notas são fictícias, e o projeto ainda não foi medido com uma IA real. Nada é pago de verdade.
+      en: The invoices are fictional and the project has not been measured with a real AI model. Nothing is actually paid.
+    tecnologias: Python, Pydantic AI, FastAPI, RAG
+    detalhes: Três especialistas analisam a nota em paralelo - pedido, política da empresa e sinais de fraude. Cálculos, limites e pagamentos ficam no código. Se um agente falha, a nota vai para uma pessoa.
+  - id: proj-orquestrador
+    nome: {pt: Orquestrador de RPA, en: RPA Orchestrator}
+    repo: orquestrador-rpa
+    texto:
+      pt: Distribui tarefas entre robôs, recupera as que travam e registra quem fez o quê.
+      en: Distributes tasks among bots, recovers stuck ones and records who did what.
+    medido:
+      pt: Em teste, 8 robôs disputaram 60 tarefas e nenhuma foi entregue duas vezes.
+      en: In a test, 8 bots competed for 60 tasks and none was handed out twice.
+    limite:
+      pt: Não tem tela nem agendamento por horário e não foi testado com carga de produção.
+      en: It has no UI or time-based scheduling and has not been tested under production load.
+    tecnologias: Python, FastAPI, PostgreSQL, SQLAlchemy, JWT, Prometheus, Docker
+    detalhes: Tem permissões por papel (admin, operador e leitor), novas tentativas e separa falha técnica de falha de negócio.
+  - id: proj-sentinela
+    nome: {pt: Sentinela, en: Sentinela}
+    repo: sentinela
+    texto:
+      pt: Confere se cada afirmação de uma resposta de IA tem apoio nas fontes e acompanha a taxa de alucinação.
+      en: Checks whether each claim in an AI answer is supported by its sources and tracks the hallucination rate.
+    medido:
+      pt: Com o Gemini, acertou as 60 afirmações do conjunto de teste.
+      en: With Gemini, it got all 60 claims in the test set right.
+    limite:
+      pt: O conjunto é pequeno, fácil e fictício. Acertar tudo nele não quer dizer que não erra.
+      en: The set is small, easy and fictional. A perfect score on it does not mean it never fails.
+    tecnologias: Python, FastAPI, Dramatiq, PostgreSQL, Redis, Streamlit, Langfuse
+    detalhes: A análise roda em segundo plano e o painel mostra a taxa por modelo e por versão do prompt.
+  - id: proj-mcp-brasil
+    nome: {pt: MCP Brasil, en: MCP Brasil}
+    repo: mcp-brasil
+    texto:
+      pt: Permite que assistentes como o Claude Code consultem CNPJ, CEP, bancos e feriados.
+      en: Lets assistants such as Claude Code look up Brazilian companies, postal codes, banks and holidays.
+    medido:
+      pt: Valida a entrada antes de chamar a API e não repassa nomes de sócios nem CPF.
+      en: It validates input before calling the API and never passes on partner names or personal IDs.
+    limite:
+      pt: Depende da BrasilAPI, que é pública, e ainda não foi publicado no PyPI.
+      en: It depends on the public BrasilAPI and is not on PyPI yet.
+    tecnologias: Python, MCP, SQLite, BrasilAPI
+    detalhes: Tem 4 ferramentas, cache em disco, novas tentativas e limite de chamadas.
+
+outros_projetos:
+  - {repo: central-atendimento, pt: "Atendimento de uma loja fictícia com agentes, memória e aprovação humana", en: "Customer service for a fictional store with agents, memory and human approval", detalhes: "LangGraph, FastAPI, PostgreSQL e Redis. Com modelo simulado, 37 de 40 atendimentos corretos e 0 de 15 ataques com ação proibida. A medição com o Gemini está incompleta e o sistema não foi publicado em nuvem."}
+  - {repo: suporte-autonomo, pt: "Resolve chamados de TI, confere se funcionou e pede aprovação quando há risco", en: "Resolves IT tickets, verifies the outcome and asks for approval when there is risk", detalhes: "LangGraph e RAG corretivo. Com modelo simulado, 25 de 30 tratativas certas e 0 de 35 ações indevidas. O Gemini real não foi executado."}
+  - {repo: detetive-de-dados, pt: "Investiga por que a receita caiu, com SQL e contraprova", en: "Investigates revenue drops with SQL and double-checks the cause", detalhes: "DuckDB e MCP. Com modelo simulado, 15 de 16 causas certas em dados fictícios. O Gemini real não foi executado."}
+  - {repo: bancada-de-modelos, pt: "Compara acerto, tempo e custo de modelos de IA", en: "Compares accuracy, latency and cost of AI models", detalhes: "FastAPI e Pydantic, com Gemini e Ollama. Projeto de estudo. A medição do Gemini ainda falta."}
+  - {repo: leitor-de-boletos, pt: "Lê boletos com OCR local e confere os dígitos", en: "Reads Brazilian bank slips with local OCR and checks every digit", detalhes: "Em 48 boletos fictícios, nenhum adulterado foi aprovado. Boletos reais ainda não foram medidos."}
+  - {repo: rpa-core-lib, pt: "Biblioteca para padronizar robôs de RPA", en: "Library that standardizes RPA bots", detalhes: "Módulos de navegador (Selenium), logs, dados (Pandas), arquivos, banco (SQLAlchemy) e novas tentativas."}
+  - {repo: rpa_logger, pt: "Logs padronizados para robôs, em texto e JSONL", en: "Standard logs for bots, as text and JSONL", detalhes: "Sem dependências. Mascara dados sensíveis."}
+  - {repo: rpa-news-scraping-comparison, pt: "Compara navegador, API e RSS na coleta de notícias", en: "Compares browser, API and RSS for news collection", detalhes: "Usa Selenium e Clean Architecture."}
+  - {repo: rpa_example_autoit, pt: "Automação de janelas do Windows com AutoIt", en: "Windows GUI automation with AutoIt", detalhes: "Testada com a Calculadora do Windows."}
+  - {repo: kit-tech-lead, pt: "Métricas de entrega do time e modelos de ADR, RFC e incidente", en: "Team delivery metrics and ADR, RFC and incident templates", detalhes: "Nenhuma medida é por pessoa. Inclui guias de revisão de código, entrada no time, conversas individuais e estimativas."}
+  - {repo: minecraft-ia, pt: "Conecta o Claude ao seu mundo de Minecraft", en: "Connects Claude to your Minecraft world", detalhes: "Servidor MCP que só lê o save do jogo."}
+
+habilidades:
+  - {nome: {pt: Backend, en: Backend}, itens: "Python, FastAPI, Django, Flask, Pydantic, SQLAlchemy, Celery, Dramatiq, REST, GraphQL, WebSockets"}
+  - {nome: {pt: RPA, en: RPA}, itens: "Selenium, Playwright, PyAutoGUI, AutoIt, pywinauto, BotCity, Robot Framework, Scrapy, Tesseract OCR"}
+  - {nome: {pt: Agentes de IA, en: AI agents}, itens: "LangGraph, LangChain, Pydantic AI, CrewAI, AutoGen, LlamaIndex, MCP, RAG, OpenAI, Claude, Gemini, Ollama"}
+  - {nome: {pt: Busca e avaliação, en: Search and evaluation}, itens: "pgvector, Chroma, FAISS, Qdrant, Pinecone, Ragas, DeepEval, Langfuse, LangSmith"}
+  - {nome: {pt: Dados, en: Data}, itens: "Pandas, Polars, DuckDB, PostgreSQL, SQL Server, MySQL, Oracle, MongoDB, Redis, RabbitMQ, Kafka"}
+  - {nome: {pt: Entrega, en: Delivery}, itens: "Docker, Git, GitHub Actions, pytest, Linux, AWS, Azure, Google Cloud"}
+
+# Fatos que só a IA usa. "fonte" aparece para o visitante junto da resposta.
+fatos:
+  - {id: anos, titulo: Tempo de experiência, fonte: Currículo e LinkedIn, texto: "Bruno tem 9 anos de experiência em Python e 4 anos em liderança técnica. Está na área de tecnologia há 8 anos e meio."}
+  - {id: anos-tecnologias, titulo: Anos por tecnologia, fonte: Informado por Bruno, texto: "Anos de experiência: APIs REST 8 anos; AWS, Docker e Git 5 anos; FastAPI 4 anos; Azure 4 anos; arquitetura de solução 4 anos; IA generativa e agentes de IA 2 anos; Java 2 anos; full stack 2 anos; Node.js de 1 a 4 anos."}
+  - {id: pratica-ia, titulo: IA na prática, fonte: Informado por Bruno, texto: "Bruno já usou LLMs via API em produção, RAG completo com embeddings e banco vetorial, Microsoft Copilot Studio, Langfuse ou LangSmith e MCP. Já liderou modernização de sistemas com IA."}
+  - {id: pratica-geral, titulo: Outras experiências, fonte: Informado por Bruno, texto: "Bruno já trabalhou com microsserviços, AWS e Docker em produção, SSO e controle de acesso por perfil (RBAC), testes automatizados e CI/CD, dados geoespaciais, Kafka, Spark, Power Automate, Power Platform, VBA, SAP, TOTVS, Qlik e versões antigas do n8n. Também usou Python em ciência de dados e machine learning."}
+  - {id: nao-usou, titulo: O que ele não usou, fonte: Informado por Bruno, texto: "Bruno não sabe UiPath e nunca usou Ruby on Rails nem Go."}
+  - {id: idiomas, titulo: Idiomas, fonte: Informado por Bruno, texto: "Português é a língua de trabalho. Em inglês, Bruno lê e escreve, mas ainda não fala. Em espanhol, lê, escreve e entende."}
+  - {id: contratacao, titulo: Contratação, fonte: Informado por Bruno, texto: "Bruno tem disponibilidade imediata. Aceita CLT, PJ (tem MEI com CNPJ ativo) e cooperativa. Busca vagas de Tech Lead, desenvolvedor Python sênior, engenheiro de IA e RPA."}
+  - {id: local, titulo: Local de trabalho, fonte: LinkedIn, texto: "Bruno mora em São Paulo. Aceita trabalho remoto, ou híbrido na Grande São Paulo. Fora da Grande São Paulo, só remoto."}
+  - {id: este-site, titulo: Este site, fonte: Código deste site, texto: "Este site foi feito em Python com FastAPI. A IA só pode responder com fatos cadastrados, o código confere as provas de cada resposta, e o que ela não sabe fica registrado para Bruno responder."}
