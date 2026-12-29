@@ -36,9 +36,8 @@
 {% if a.tipo == "pergunta" %}
 <div style="margin-bottom:14px;">Responda no painel para a IA usar essa informação nas próximas perguntas.</div>
 {{ botao("Ensinar a resposta à IA", a.painel, not a.contato) }}
-{% else %}
-{{ botao("Ver no painel", a.painel, false) }}
 {% endif %}
+{% if a.contato %}<div>{{ so_aqui }}</div>{% endif %}
 </div></td></tr>
 </table>
 <div style="padding:16px 12px 0;{{ fonte }}font-size:13px;line-height:19px;color:#5B4E80;">Aviso automático do seu portfólio.</div>

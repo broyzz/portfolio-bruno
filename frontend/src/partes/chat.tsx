@@ -61,13 +61,13 @@ export function Chat({ dados }: { dados: Dados }) {
   }
 
   return (
-    <div className="papel relative rounded-2xl bg-card shadow-[0_24px_60px_-20px_#170a36aa]">
+    <div className="papel relative rounded-2xl bg-card wrap-anywhere shadow-[0_24px_60px_-20px_#170a36aa]">
       <div
         ref={conversa}
         role="log"
         aria-live="polite"
         aria-busy={pensando}
-        className="max-h-[min(32rem,60svh)] overflow-y-auto overscroll-contain empty:hidden"
+        className="max-h-[min(34rem,70svh)] overflow-y-auto overscroll-contain empty:hidden"
       >
         {trocas.map((x) => (
           <article key={x.id} className="border-b-2 p-5 sm:p-6">
@@ -173,6 +173,12 @@ function PedirContato({ pergunta, faltou, textos: t }: { pergunta: string; falto
   const [contato, setContato] = useState("")
   const [situacao, setSituacao] = useState<"livre" | "enviando" | "enviado">("livre")
   const [erro, setErro] = useState("")
+  const retorno = useRef<HTMLParagraphElement>(null)
+
+  // O retorno pode nascer abaixo da área visível da conversa.
+  useEffect(() => {
+    if (erro || situacao === "enviado") retorno.current?.scrollIntoView({ block: "nearest" })
+  }, [erro, situacao])
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -189,7 +195,7 @@ function PedirContato({ pergunta, faltou, textos: t }: { pergunta: string; falto
 
   if (situacao === "enviado")
     return (
-      <p role="status" className="mt-3 border-t-2 border-foreground/15 pt-3 font-semibold wrap-anywhere">
+      <p ref={retorno} role="status" className="mt-3 scroll-m-10 border-t-2 border-foreground/15 pt-3 font-semibold">
         {t.contato_enviado} {contato}
       </p>
     )
@@ -207,13 +213,13 @@ function PedirContato({ pergunta, faltou, textos: t }: { pergunta: string; falto
           required
           aria-invalid={erro !== ""}
           aria-describedby={`${id}-nota`}
-          className="min-w-52 flex-1 bg-card"
+          className="min-w-0 flex-[1_1_12rem] bg-card"
         />
-        <Button type="submit" disabled={situacao === "enviando"}>
+        <Button type="submit" disabled={situacao === "enviando"} className="h-auto min-h-12 max-w-full px-5 whitespace-normal">
           {t.contato_enviar}
         </Button>
       </div>
-      <p id={`${id}-nota`} role={erro ? "alert" : undefined} className={erro ? "mt-2 font-semibold" : "mt-2 text-sm"}>
+      <p id={`${id}-nota`} role={erro ? "alert" : undefined} ref={retorno} className={erro ? "mt-2 scroll-m-10 font-semibold" : "mt-2 text-sm"}>
         {erro || t.contato_nota}
       </p>
     </form>

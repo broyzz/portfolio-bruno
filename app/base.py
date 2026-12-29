@@ -29,7 +29,8 @@ def dados_da_pagina(idioma: str) -> dict:
     pessoa = {k: v[i] if isinstance(v, dict) else v for k, v in c["pessoa"].items()}
     return {
         "idioma": i,
-        "textos": TEXTOS[i],
+        "textos": TEXTOS[i]
+        | {"js": {k: v.replace("{email}", pessoa["email"]) for k, v in TEXTOS[i]["js"].items()}},
         "pessoa": pessoa,
         "experiencias": [
             {

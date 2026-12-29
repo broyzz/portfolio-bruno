@@ -3,14 +3,15 @@
 import hashlib
 import hmac
 import logging
+import secrets
 import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from fastapi import BackgroundTasks, Cookie, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, StringConstraints
@@ -23,6 +24,9 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 modelos = Jinja2Templates(directory=config.RAIZ / "app" / "templates")
 BRASILIA = timezone(timedelta(hours=-3))
 SESSAO = 12 * 3600
+TAMANHO_MAXIMO = 1_000_000  # bytes por pedido
+# O prefixo __Host- impede que outro endereço troque o cookie. Ele exige HTTPS, que só há na nuvem.
+COOKIE = "__Host-sessao" if config.NA_VERCEL else "sessao"
 
 
 def _limite(maximo: int) -> StringConstraints:
@@ -38,7 +42,7 @@ class Fala(BaseModel):
 class Pergunta(BaseModel):
     texto: Annotated[str, _limite(3000)]
     idioma: Literal["pt", "en"] = "pt"
-    historico: list[Fala] = []
+    historico: Annotated[list[Fala], Field(max_length=50)] = []
 
 
 class Mensagem(BaseModel):
@@ -47,7 +51,9 @@ class Mensagem(BaseModel):
         str, StringConstraints(strip_whitespace=True, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     ]
     texto: Annotated[str, _limite(3000)]
-    empresa_site: str = ""  # campo invisível: só robôs preenchem
+    empresa_site: Annotated[str, StringConstraints(max_length=200)] = (
+        ""  # campo invisível: só robôs preenchem
+    )
 
 
 class Duvida(BaseModel):
@@ -61,22 +67,44 @@ class Duvida(BaseModel):
 class NovoFato(BaseModel):
     titulo: Annotated[str, _limite(300)]
     texto: Annotated[str, _limite(2000)]
-    lacuna: str | None = None
+    lacuna: Annotated[str, StringConstraints(max_length=64)] | None = None
+
+
+class Copia(BaseModel):
+    """Cópia das respostas, baixada antes pelo painel."""
+
+    fatos: Annotated[list[NovoFato], Field(max_length=1000)]
 
 
 class Senha(BaseModel):
-    senha: str
+    senha: Annotated[str, StringConstraints(max_length=500)]
+
+
+class Escolha(BaseModel):
+    """Itens a apagar. Sem ids, apaga todos."""
+
+    ids: Annotated[list[Annotated[str, StringConstraints(max_length=64)]], Field(max_length=500)] | None = (
+        None
+    )
 
 
 @app.middleware("http")
 async def cabecalhos(request: Request, seguir: Callable[[Request], Awaitable[Response]]) -> Response:
+    if request.method in ("POST", "PUT", "PATCH"):
+        tamanho = request.headers.get("content-length", "")
+        if not tamanho.isdecimal() or int(tamanho) > TAMANHO_MAXIMO:
+            return JSONResponse({"detail": "pedido grande demais"}, 413)
     r = await seguir(request)
+    if request.url.path.startswith(("/painel", "/api/")):
+        r.headers["Cache-Control"] = "no-store"
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     r.headers["Content-Security-Policy"] = (
-        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
+    r.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
+    r.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     return r
 
 
@@ -118,18 +146,19 @@ def perguntar(p: Pergunta, request: Request, depois: BackgroundTasks) -> dict:
     if banco.passou_do_limite("chat:total", config.LIMITE_DIARIO, banco.DIA):
         raise HTTPException(429, "cota")
     fatos = [*fatos_do_arquivo(), *banco.fatos_do_painel()]
-    historico = [m.model_dump() for m in p.historico[-6:]]
+    # A IA não recebe e-mail, telefone nem LinkedIn que a pessoa tenha escrito.
+    pergunta = banco.ocultar_pessoais(p.texto)
+    historico = [{"autor": m.autor, "texto": banco.ocultar_pessoais(m.texto)} for m in p.historico[-6:]]
     try:
-        r = assistente.responder(p.texto, historico, fatos, p.idioma, f"{datetime.now(BRASILIA):%d/%m/%Y}")
+        r = assistente.responder(pergunta, historico, fatos, p.idioma, f"{datetime.now(BRASILIA):%d/%m/%Y}")
     except assistente.ModeloIndisponivel as erro:
         log.error("chat: %s", erro)
-        banco.registrar_conversa(p.texto, "", "erro", str(erro))
+        banco.registrar_conversa(pergunta, "", "erro", str(erro))
         raise HTTPException(503, "indisponivel") from erro
     for falta in r.faltou:
-        banco.registrar_lacuna(falta, p.texto, r.motivo)
+        banco.registrar_lacuna(falta, pergunta, r.motivo)
     if r.faltou:
         # Sai depois da resposta, para o visitante não esperar o envio.
-        pergunta = banco.ocultar_pessoais(p.texto)
         depois.add_task(
             avisar_bruno,
             correio.Aviso(
@@ -138,23 +167,23 @@ def perguntar(p: Pergunta, request: Request, depois: BackgroundTasks) -> dict:
                 explicacao="Alguém fez uma pergunta no seu portfólio e a IA não tinha a informação. "
                 "Se a pessoa deixar um contato, você recebe outro e-mail com ele.",
                 texto=pergunta,
-                faltou=[banco.ocultar_pessoais(f) for f in r.faltou],
+                faltou=r.faltou,
                 painel=link_do_painel(request),
             ),
         )
-    banco.registrar_conversa(p.texto, r.texto, r.situacao, r.motivo)
+    banco.registrar_conversa(pergunta, r.texto, r.situacao, r.motivo)
     return {"situacao": r.situacao, "texto": r.texto, "provas": r.provas, "faltou": r.faltou}
 
 
 @app.post("/api/contato", dependencies=[Depends(mesma_origem)])
 def contato(m: Mensagem, request: Request) -> dict:
+    """Manda a mensagem por e-mail. Nada dela é gravado."""
     if m.empresa_site:
         return {"ok": True}
     banco.preparar()
     if banco.passou_do_limite(f"contato:{visitante(request)}", 3, 3600):
         raise HTTPException(429, "devagar")
-    banco.salvar_mensagem(m.nome, m.email, m.texto)
-    avisar_bruno(
+    enviou = avisar_bruno(
         correio.Aviso(
             assunto=f"Portfólio: mensagem de {m.nome}",
             titulo="Você recebeu uma mensagem",
@@ -167,22 +196,20 @@ def contato(m: Mensagem, request: Request) -> dict:
             painel=link_do_painel(request),
         )
     )
+    if not enviou:
+        raise HTTPException(502, "sem_envio")
     return {"ok": True}
 
 
 @app.post("/api/duvida", dependencies=[Depends(mesma_origem)])
 def duvida(d: Duvida, request: Request) -> dict:
-    """Guarda a pergunta com o contato e avisa o Bruno, para ele responder direto à pessoa."""
+    """Manda a pergunta e o contato por e-mail, para o Bruno responder. O contato não é gravado."""
     if not correio.tipo_de_contato(d.contato):
         raise HTTPException(422, "contato_invalido")
     banco.preparar()
     if banco.passou_do_limite(f"duvida:{visitante(request)}", 6, 3600):
         raise HTTPException(429, "devagar")
-    texto = d.pergunta
-    if d.faltou and d.faltou != [d.pergunta]:
-        texto += f"\n\nO que a IA não soube: {'; '.join(d.faltou)}"
-    banco.salvar_mensagem("Pergunta que a IA não soube", d.contato, texto)
-    avisar_bruno(
+    enviou = avisar_bruno(
         correio.Aviso(
             assunto=f"Portfólio: pedem sua resposta - {d.pergunta}",
             titulo="Uma pessoa espera sua resposta",
@@ -195,6 +222,8 @@ def duvida(d: Duvida, request: Request) -> dict:
             painel=link_do_painel(request),
         )
     )
+    if not enviou:
+        raise HTTPException(502, "sem_envio")
     return {"ok": True}
 
 
@@ -203,27 +232,30 @@ def link_do_painel(request: Request) -> str:
     return f"https://{config.DOMINIO}/painel" if config.DOMINIO else f"{request.base_url}painel"
 
 
-def avisar_bruno(aviso: correio.Aviso) -> None:
+def avisar_bruno(aviso: correio.Aviso) -> bool:
     """Envia o e-mail, com um teto diário para ninguém usar o site para lotar a caixa dele.
 
     Avisos com contato têm teto próprio, para não ficarem sem vaga por causa dos outros.
     """
-    if not banco.passou_do_limite("email:contato" if aviso.contato else "email:lacuna", 50, banco.DIA):
-        correio.avisar(aviso)
+    if banco.passou_do_limite("email:contato" if aviso.contato else "email:lacuna", 50, banco.DIA):
+        return False
+    return correio.avisar(aviso)
 
 
 # Painel
 
 
-def assinatura(vence: int) -> str:
-    return hmac.new(config.PAINEL_SENHA.encode(), f"painel:{vence}".encode(), hashlib.sha256).hexdigest()
+def resumo(sessao: str) -> str:
+    """O banco guarda só este resumo. Trocar a senha do painel invalida todas as sessões."""
+    return hmac.new(config.PAINEL_SENHA.encode(), sessao.encode(), hashlib.sha256).hexdigest()
 
 
-def logado(sessao: Annotated[str, Cookie()] = "") -> None:
-    vence, _, sinal = sessao.partition(".")
-    if len(config.PAINEL_SENHA) < 12 or not vence.isdigit() or int(vence) < time.time():
+def logado(request: Request) -> None:
+    sessao = request.cookies.get(COOKIE, "")
+    if len(config.PAINEL_SENHA) < 12 or not sessao:
         raise HTTPException(401, "entre de novo")
-    if not hmac.compare_digest(sinal, assinatura(int(vence))):
+    banco.preparar()
+    if not banco.sessao_valida(resumo(sessao)):
         raise HTTPException(401, "entre de novo")
 
 
@@ -244,10 +276,11 @@ def entrar(s: Senha, request: Request, resposta: Response) -> dict:
         raise HTTPException(429, "Muitas tentativas. Espere 15 minutos.")
     if not hmac.compare_digest(s.senha.encode(), config.PAINEL_SENHA.encode()):
         raise HTTPException(401, "Senha errada.")
-    vence = int(time.time()) + SESSAO
+    sessao = secrets.token_urlsafe(32)
+    banco.abrir_sessao(resumo(sessao), int(time.time()) + SESSAO)
     resposta.set_cookie(
-        "sessao",
-        f"{vence}.{assinatura(vence)}",
+        COOKIE,
+        sessao,
         max_age=SESSAO,
         httponly=True,
         samesite="strict",
@@ -257,15 +290,35 @@ def entrar(s: Senha, request: Request, resposta: Response) -> dict:
 
 
 @app.get("/api/painel", dependencies=PROTEGIDO)
-def dados(resposta: Response) -> dict:
-    banco.preparar()
-    resposta.headers["Cache-Control"] = "no-store"
+def dados() -> dict:
     return banco.tudo_do_painel()
+
+
+@app.post("/api/painel/sair", dependencies=[Depends(mesma_origem)])
+def sair(request: Request, resposta: Response) -> dict:
+    """Cancela a sessão no servidor, para uma cópia do cookie não valer mais."""
+    if sessao := request.cookies.get(COOKIE):
+        banco.preparar()
+        banco.fechar_sessao(resumo(sessao))
+    resposta.delete_cookie(COOKIE, httponly=True, samesite="strict", secure=config.NA_VERCEL)
+    return {"ok": True}
 
 
 @app.post("/api/painel/fatos", dependencies=PROTEGIDO)
 def criar_fato(f: NovoFato) -> dict:
     banco.salvar_fato(f.titulo, f.texto, f.lacuna)
+    return {"ok": True}
+
+
+@app.post("/api/painel/fatos/restaurar", dependencies=PROTEGIDO)
+def restaurar(c: Copia) -> dict:
+    banco.restaurar_fatos([(f.titulo, f.texto) for f in c.fatos])
+    return {"ok": True}
+
+
+@app.put("/api/painel/fatos/{id_}", dependencies=PROTEGIDO)
+def editar_fato(id_: str, f: NovoFato) -> dict:
+    banco.editar_fato(id_, f.titulo, f.texto)
     return {"ok": True}
 
 
@@ -281,9 +334,9 @@ def remover_lacuna(id_: str) -> dict:
     return {"ok": True}
 
 
-@app.delete("/api/painel/mensagens/{id_}", dependencies=PROTEGIDO)
-def remover_mensagem(id_: str) -> dict:
-    banco.apagar_mensagem(id_)
+@app.post("/api/painel/{tabela}/apagar", dependencies=PROTEGIDO)
+def apagar(tabela: Literal["conversas", "mensagens"], e: Escolha) -> dict:
+    banco.apagar(tabela, e.ids)
     return {"ok": True}
 
 

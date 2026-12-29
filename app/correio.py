@@ -1,4 +1,4 @@
-"""Avisos por e-mail para o Bruno, pela conta do Gmail dele. Sem configuração, nada é enviado."""
+"""Avisos por e-mail para o Bruno, pela conta do Gmail dele. Os contatos só existem aqui: nada é gravado."""
 
 import logging
 import re
@@ -18,6 +18,7 @@ EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 # O texto vem de visitantes: o autoescape impede que ele vire HTML dentro do e-mail.
 modelos = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"), autoescape=True)
 
+SO_AQUI = "Estes dados só existem neste e-mail. O site não guarda contatos."
 RASCUNHO = {
     "pt": {
         "assunto": "Resposta à sua pergunta no meu portfólio",
@@ -118,22 +119,26 @@ def montar(a: Aviso) -> EmailMessage:
     if a.contato:
         partes.append("\n".join(filter(None, [a.nome, f"{rotulo}: {a.contato}"])))
     partes += [f"{texto}:\n{link}" for texto, link in botoes]
-    partes.append(f"Painel:\n{a.painel}")
+    partes.append(f"Painel:\n{a.painel}" if a.tipo == "pergunta" else SO_AQUI)
+    if a.contato and a.tipo == "pergunta":
+        partes.append(SO_AQUI)
     m.set_content("\n\n".join(partes))
-    html = modelos.get_template("aviso.html").render(a=a, botoes=botoes, rotulo=rotulo)
+    html = modelos.get_template("aviso.html").render(a=a, botoes=botoes, rotulo=rotulo, so_aqui=SO_AQUI)
     m.add_alternative(html, subtype="html")
     return m
 
 
 def avisar(a: Aviso) -> bool:
-    """Envia o aviso. Uma falha não atrapalha o visitante, porque a mensagem já está no painel."""
+    """Envia o aviso e devolve se deu certo. Tenta duas vezes, porque o contato não fica guardado."""
     if not (config.EMAIL_USUARIO and config.EMAIL_SENHA_APP):
         return False
-    try:
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as servidor:
-            servidor.login(config.EMAIL_USUARIO, config.EMAIL_SENHA_APP)
-            servidor.send_message(montar(a))
-        return True
-    except (OSError, smtplib.SMTPException, ValueError) as erro:
-        log.error("e-mail não enviado: %s", type(erro).__name__)
-        return False
+    for _ in range(2):
+        try:
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=8) as servidor:
+                servidor.login(config.EMAIL_USUARIO, config.EMAIL_SENHA_APP)
+                servidor.send_message(montar(a))
+            return True
+        except (OSError, smtplib.SMTPException, ValueError) as erro:
+            # Só o tipo do erro: a mensagem completa poderia levar o contato para os logs.
+            log.error("e-mail não enviado: %s", type(erro).__name__)
+    return False

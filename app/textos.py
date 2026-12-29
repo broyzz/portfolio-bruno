@@ -1,6 +1,8 @@
 """Textos da interface, nas duas línguas."""
 
-TEXTOS = {
+from typing import Any
+
+TEXTOS: dict[str, dict[str, Any]] = {
     "pt": {
         "descricao": "Portfólio de Bruno Oliveira Marques, com uma IA que responde a recrutadores e mostra de onde tirou cada resposta.",
         "pular": "Ir para o conteúdo",
@@ -33,7 +35,7 @@ TEXTOS = {
         "mais_projetos": "Outros projetos",
         "habilidades_intro": "Tecnologias que já usei. Para saber em quais tenho mais tempo, pergunte à IA.",
         "formacao": "Formação",
-        "contato_intro": "Conte sobre a vaga ou o projeto. A mensagem chega direto para mim.",
+        "contato_intro": "Conte sobre a vaga ou o projeto. A mensagem vai direto para o meu e-mail e não fica guardada no site.",
         "nome": "Seu nome",
         "email": "Seu e-mail",
         "mensagem": "Mensagem",
@@ -45,7 +47,7 @@ TEXTOS = {
             "anotado": "Anotado para o Bruno responder",
             "contato_campo": "Seu e-mail, telefone ou LinkedIn",
             "contato_enviar": "Pedir resposta ao Bruno",
-            "contato_nota": "O contato vai só para o Bruno. A IA não o recebe.",
+            "contato_nota": "O contato vai só para o e-mail do Bruno. Não fica guardado no site nem passa pela IA.",
             "contato_enviado": "Pronto. O Bruno recebeu a pergunta e responde por este contato:",
             "contato_invalido": "Confira o contato. Exemplos: ana@empresa.com, (11) 91234-5678 ou linkedin.com/in/ana.",
             "conferindo": "Conferindo",
@@ -56,6 +58,7 @@ TEXTOS = {
             "cota": "O chat chegou ao limite de hoje. Volte amanhã ou escreva na seção Contato.",
             "falha": "A IA não respondeu agora. Tente de novo em um minuto ou escreva na seção Contato.",
             "enviada": "Mensagem enviada. Respondo no e-mail que você informou.",
+            "sem_envio": "Não consegui enviar agora, e nada foi guardado. Escreva para {email}.",
             "nao_enviada": "A mensagem não foi enviada. Confira os campos ou use o e-mail desta seção.",
         },
     },
@@ -91,7 +94,7 @@ TEXTOS = {
         "mais_projetos": "Other projects",
         "habilidades_intro": "Technologies I have used. To find out which ones I know best, ask the AI.",
         "formacao": "Education",
-        "contato_intro": "Tell me about the role or project. Your message comes straight to me.",
+        "contato_intro": "Tell me about the role or project. Your message goes straight to my email and isn't stored on this site.",
         "nome": "Your name",
         "email": "Your email",
         "mensagem": "Message",
@@ -103,7 +106,7 @@ TEXTOS = {
             "anotado": "Saved for Bruno to answer",
             "contato_campo": "Your email, phone or LinkedIn",
             "contato_enviar": "Ask Bruno to reply",
-            "contato_nota": "Your contact goes only to Bruno. The AI does not receive it.",
+            "contato_nota": "Your contact goes only to Bruno's email. It isn't stored on this site or shared with the AI.",
             "contato_enviado": "Done. Bruno has your question and will reply to this contact:",
             "contato_invalido": "Check the contact. Examples: ana@company.com, +55 11 91234-5678 or linkedin.com/in/ana.",
             "conferindo": "Checking",
@@ -114,6 +117,7 @@ TEXTOS = {
             "cota": "The chat reached today's limit. Come back tomorrow or write in the Contact section.",
             "falha": "The AI didn't answer just now. Try again in a minute or write in the Contact section.",
             "enviada": "Message sent. I'll reply to the email you gave.",
+            "sem_envio": "I couldn't send it now, and nothing was stored. Please write to {email}.",
             "nao_enviada": "Your message wasn't sent. Check the fields or use the email address here.",
         },
     },

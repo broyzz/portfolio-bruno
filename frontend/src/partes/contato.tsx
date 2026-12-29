@@ -20,7 +20,8 @@ export function Contato({ textos: t }: { textos: Dados["textos"] }) {
       form.reset()
       setAviso(t.js.enviada)
     } catch (erro) {
-      setAviso((erro as Error).message === "devagar" ? t.js.devagar : t.js.nao_enviada)
+      const motivo = (erro as Error).message
+      setAviso(t.js[motivo] ?? t.js.nao_enviada)
     }
     setEnviando(false)
   }

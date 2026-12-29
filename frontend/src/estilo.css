@@ -74,6 +74,7 @@
   --color-accent: var(--marca);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--erro);
+  --color-erro: var(--erro);
   --color-acento: var(--acento);
   --color-marca: var(--marca);
   --color-falta: var(--falta);
