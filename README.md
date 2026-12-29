@@ -4,7 +4,9 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](pyproject.toml)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
 
-Site em português e inglês. O recrutador pergunta, a IA responde e mostra a fonte. O que ela não sabe vai para um painel, onde você responde e ela passa a saber.
+Site em português e inglês, com tema claro e escuro: https://portfolio-bruno-sage.vercel.app
+
+O recrutador pergunta, a IA responde e mostra a fonte. Quando ela não sabe, avisa o Bruno por e-mail, com o link do painel, e pede um contato, que segue em outro e-mail. Ele responde no painel, e ela passa a usar essa resposta nas próximas perguntas.
 
 Projeto inspirado na ideia do [portfólio do Enrique Ribeiro](https://github.com/enriquessribeiro/portfolio_ultimate). O código e o layout foram feitos do zero.
 
@@ -37,6 +39,11 @@ Tudo fica no `.env`, que não vai para o Git.
 | `PAINEL_SENHA` | Senha do painel, com 12 caracteres ou mais | vazio (painel bloqueado) |
 | `DATABASE_URL` | PostgreSQL. Vazio usa o SQLite em `dados.db`. Obrigatória na Vercel | vazio |
 | `LIMITE_DIARIO` | Máximo de perguntas por dia no site inteiro | `300` |
+| `EMAIL_USUARIO` | Gmail que envia os avisos | vazio (sem avisos) |
+| `EMAIL_SENHA_APP` | [Senha de app](https://myaccount.google.com/apppasswords) desse Gmail. Não é a senha da conta | vazio |
+| `EMAIL_DESTINO` | Quem recebe os avisos | o próprio `EMAIL_USUARIO` |
+
+Sem o e-mail configurado, perguntas e mensagens com contato aparecem só no painel. O aviso traz botões conforme o contato: rascunho no Gmail, perfil no LinkedIn ou conversa no WhatsApp. Telefone sem código do país é tratado como do Brasil. São no máximo 50 avisos por dia de perguntas sem resposta e outros 50 com contato.
 
 Para o painel já nascer com dúvidas a responder, crie `conteudo/pendencias.yaml`. Ele também fica fora do Git:
 
@@ -45,16 +52,29 @@ pendencias:
   - "Quantas pessoas Bruno já liderou ao mesmo tempo?"
 ```
 
+## Interface
+
+Feita em React, TypeScript, Tailwind CSS, shadcn/ui e Magic UI, na pasta `frontend/`. O resultado compilado fica em `public/app` e vai para o Git, por isso só precisa de [Node.js](https://nodejs.org/) quem for mudar o visual:
+
+```powershell
+cd frontend
+npm install
+npm run build
+```
+
+As cores ficam em `frontend/src/estilo.css`. Letra e quadrado cheios indicam o que foi conferido; vazados, o que não foi.
+
 ## Testes
 
 ```powershell
+uv run playwright install chromium   # só na primeira vez
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 ```
 
-Os testes não usam internet nem chave: um modelo falso faz o papel da IA e mente de propósito, para conferir se o código barra. No GitHub Actions, as mesmas verificações rodam a cada push, e os testes do site rodam também em um PostgreSQL. Para fazer isso no computador, defina `TESTE_DATABASE_URL` com um banco só de teste, porque as tabelas dele são apagadas.
+Os testes não usam internet nem chave: um modelo falso faz o papel da IA e mente de propósito, para conferir se o código barra. Parte deles abre o site em um navegador. No GitHub Actions, as mesmas verificações rodam a cada push, e os testes do site rodam também em um PostgreSQL. Para fazer isso no computador, defina `TESTE_DATABASE_URL` com um banco só de teste, porque as tabelas dele são apagadas.
 
 Com o Gemini real, houve só um teste manual com cerca de quinze perguntas, sem medição de acerto.
 
@@ -82,7 +102,7 @@ Se uma resposta do painel corrigir algo que aparece no site, como uma data, corr
 ## Como publicar na Vercel
 
 1. Em [vercel.com/new](https://vercel.com/new), entre com o GitHub e importe este repositório (ou o seu fork).
-2. Antes de publicar, cadastre `GEMINI_API_KEY`, `PAINEL_SENHA` e, se quiser, `LIMITE_DIARIO`.
+2. Antes de publicar, cadastre `GEMINI_API_KEY`, `PAINEL_SENHA` e, se quiser, `LIMITE_DIARIO` e as três variáveis de e-mail. Não cadastre `DATABASE_URL`: se ela já existir, a conexão do banco falha.
 3. Publique. Depois, na aba **Storage** do projeto, crie um banco **Neon** e conecte-o ao projeto. Ele preenche `DATABASE_URL`.
 4. Em **Deployments**, publique de novo para o site enxergar o banco.
 
@@ -93,7 +113,7 @@ As respostas dadas no painel do seu computador ficam no `dados.db` e não vão p
 ## Privacidade
 
 - Perguntas são apagadas depois de 30 dias. E-mails e números longos são ocultados antes de gravar.
-- As pendências e as mensagens de contato ficam até você tratar.
+- As pendências, as mensagens e os contatos deixados no chat ficam até você tratar. O contato não é enviado à IA.
 - O IP nunca é gravado, só um resumo que muda todo dia.
 - Na camada gratuita do Gemini, o Google pode usar o que for enviado. O site avisa o visitante para não mandar dados pessoais.
 
@@ -107,11 +127,13 @@ As respostas dadas no painel do seu computador ficam no `dados.db` e não vão p
 | `app/base.py` | Transforma o conteúdo em fatos que a IA pode citar |
 | `app/assistente.py` | Regras da IA e conferência das respostas |
 | `app/banco.py` | Pendências, fatos, conversas e limites de uso |
+| `app/correio.py` | Avisos por e-mail |
 | `app/main.py` | Páginas, chat, contato e painel |
 | `app/textos.py` | Textos dos botões e avisos, em português e inglês |
-| `app/templates/` | HTML do site e do painel |
+| `app/templates/` | Página que carrega a interface |
+| `frontend/` | Código da interface em React |
 | `testes/` | Testes automatizados |
-| `public/` | Estilo, scripts e fonte (Archivo, licença OFL) |
+| `public/` | Interface compilada, ícone, tema e fonte (Archivo, licença OFL) |
 
 ## Licença
 
