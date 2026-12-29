@@ -3,11 +3,12 @@
 import json
 import os
 import re
+from typing import ClassVar
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import assistente, banco, config, main
+from app import assistente, banco, config, correio, main
 from app.base import conteudo, fatos_do_arquivo
 from app.textos import TEXTOS
 
@@ -144,6 +145,27 @@ def test_marcador_solto_sai_mas_a_lista_fica():
 # Site, banco e painel
 
 
+class CorreioFalso:
+    """Faz o papel do Gmail e guarda o que seria enviado."""
+
+    enviados: ClassVar[list] = []
+
+    def __init__(self, *_, **__):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def login(self, *_):
+        pass
+
+    def send_message(self, mensagem):
+        self.enviados.append(mensagem)
+
+
 POSTGRES = os.getenv("TESTE_DATABASE_URL", "")  # banco só de teste: as tabelas são apagadas
 
 
@@ -160,6 +182,12 @@ def cliente(request, tmp_path, monkeypatch):
     monkeypatch.setattr(config, "GEMINI_API_KEY", "teste")
     monkeypatch.setattr(banco, "ARQUIVO", tmp_path / "teste.db")
     monkeypatch.setattr(banco, "_pronto", False)
+    monkeypatch.setattr(config, "EMAIL_USUARIO", "bruno@teste.com")
+    monkeypatch.setattr(config, "EMAIL_DESTINO", "")
+    monkeypatch.setattr(config, "DOMINIO", "")
+    monkeypatch.setattr(config, "EMAIL_SENHA_APP", "senha-de-app")
+    monkeypatch.setattr(correio.smtplib, "SMTP_SSL", CorreioFalso)
+    CorreioFalso.enviados = []
     monkeypatch.setattr(banco, "pendencias_iniciais", lambda: ["Dúvida inicial?"])
     return TestClient(main.app)
 
@@ -172,7 +200,9 @@ def usar(monkeypatch, modelo):
 def test_paginas_abrem_nas_duas_linguas(cliente):
     assert "Pergunte antes" in cliente.get("/").text
     assert "Ask before" in cliente.get("/en").text
-    assert cliente.get("/site.css").status_code == 200
+    for arquivo in re.findall(r'(?:src|href)="(/[^"]+\.(?:js|css|svg|woff2))"', cliente.get("/").text):
+        assert cliente.get(arquivo).status_code == 200, arquivo
+    assert "Também usou Pipefy" not in cliente.get("/").text  # "detalhes" é só da IA
     assert TEXTOS["pt"].keys() == TEXTOS["en"].keys()
     assert TEXTOS["pt"]["js"].keys() == TEXTOS["en"]["js"].keys()
 
@@ -246,6 +276,104 @@ def test_contato_chega_ao_painel(cliente):
     assert cliente.post("/api/contato", json={**dados, "empresa_site": "robo"}).status_code == 200
     cliente.post("/api/painel/entrar", json={"senha": SENHA})
     assert [m["nome"] for m in cliente.get("/api/painel").json()["mensagens"]] == ["Ana"]
+
+
+def test_toda_pergunta_sem_resposta_avisa_com_o_link_do_painel(cliente, monkeypatch):
+    usar(monkeypatch, ModeloFalso(rascunho("", provas=(), situacao="sem_informacao", faltou=["Kubernetes"])))
+    monkeypatch.setattr(config, "DOMINIO", "site.exemplo.com")
+    for _ in range(2):
+        cliente.post("/api/perguntar", json={"texto": "Kubernetes? me ligue: 11 91234-5678"})
+    assert len(CorreioFalso.enviados) == 2
+    texto = CorreioFalso.enviados[0].get_body(("plain",)).get_content()
+    assert "https://site.exemplo.com/painel" in texto
+    assert "91234" not in texto
+
+
+def test_resposta_conhecida_nao_gera_aviso(cliente, monkeypatch):
+    usar(monkeypatch, ModeloFalso(rascunho("Bruno ainda não fala inglês.")))
+    assert cliente.post("/api/perguntar", json={"texto": "Inglês?"}).json()["situacao"] == "respondida"
+    assert not CorreioFalso.enviados
+
+
+def test_duvida_com_contato_avisa_o_bruno_e_vai_para_o_painel(cliente):
+    dados = {"pergunta": "Ele sabe\nKubernetes?", "faltou": ["Kubernetes"], "contato": "ana@empresa.com"}
+    assert cliente.post("/api/duvida", json=dados).status_code == 200
+    (aviso,) = CorreioFalso.enviados
+    assert aviso["To"] == "bruno@teste.com"
+    assert aviso["Reply-To"] == "ana@empresa.com"
+    assert "Kubernetes?" in aviso["Subject"]
+    assert "/painel" in aviso.get_body(("plain",)).get_content()
+    cliente.post("/api/painel/entrar", json={"senha": SENHA})
+    assert cliente.get("/api/painel").json()["mensagens"][0]["email"] == "ana@empresa.com"
+
+
+def aviso_de(contato, texto="Ele usa Kubernetes?", **campos):
+    return correio.Aviso(
+        "Assunto", "Título", "Explicação", texto, "https://site/painel", contato=contato, **campos
+    )
+
+
+@pytest.mark.parametrize(
+    ("contato", "inicio"),
+    [
+        ("ana@empresa.com", "https://mail.google.com/mail/?view=cm&fs=1&to=ana@empresa.com&su="),
+        ("a&bcc=x@b.com", "https://mail.google.com/mail/?view=cm&fs=1&to=a%26bcc%3Dx@b.com&su="),
+        ("http://www.linkedin.com/in/ana", "https://www.linkedin.com/in/ana"),
+        ("(11) 91234-5678", "https://wa.me/5511912345678?text="),
+        ("011 91234-5678", "https://wa.me/5511912345678?text="),
+        ("+1 415 555 0100", "https://wa.me/14155550100?text="),
+    ],
+)
+def test_botao_principal_conforme_o_contato(contato, inicio):
+    assert correio.acoes(aviso_de(contato))[0][1].startswith(inicio)
+
+
+def test_telefone_sem_ddd_aparece_sem_botao():
+    a = aviso_de("91234-5678")
+    assert correio.acoes(a) == []
+    assert "91234-5678" in correio.montar(a).get_body(("html",)).get_content()
+
+
+def test_email_nao_executa_html_do_visitante():
+    a = aviso_de('linkedin.com/in/x"onclick="y', "<img src=x>", nome="<b>Ana</b>")
+    html = correio.montar(a).get_body(("html",)).get_content()
+    assert "<img" not in html
+    assert "<b>" not in html
+    assert 'x"onclick' not in html
+
+
+def test_rascunho_na_lingua_de_quem_perguntou():
+    assert (
+        "You%20asked%20on%20my%20portfolio" in correio.acoes(aviso_de("ana@empresa.com", idioma="en"))[0][1]
+    )
+
+
+def test_falha_no_email_nao_perde_a_pergunta(cliente, monkeypatch):
+    def fora_do_ar(*_, **__):
+        raise OSError
+
+    monkeypatch.setattr(correio.smtplib, "SMTP_SSL", fora_do_ar)
+    dados = {"pergunta": "Kubernetes?", "contato": "(11) 91234-5678"}
+    assert cliente.post("/api/duvida", json=dados).status_code == 200
+    cliente.post("/api/painel/entrar", json={"senha": SENHA})
+    assert len(cliente.get("/api/painel").json()["mensagens"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("contato", "tipo"),
+    [
+        ("ana@empresa.com", "email"),
+        ("+55 (11) 91234-5678", "telefone"),
+        ("https://www.linkedin.com/in/ana", "linkedin"),
+        ("linkedin.com/in/ana", "linkedin"),
+        ("me liga", ""),
+        ("123", ""),
+        ("javascript:linkedin.com/in/x", ""),
+        ("https://golpe.com/linkedin.com/in/x", ""),
+    ],
+)
+def test_reconhece_o_tipo_de_contato(contato, tipo):
+    assert correio.tipo_de_contato(contato) == tipo
 
 
 def test_base_nao_tem_dados_particulares():
