@@ -88,11 +88,13 @@ formacao:
   pt: Bacharelado em Sistemas de Informação, Faculdades Integradas Campos Salles, 2017 a 2020
   en: Bachelor's degree in Information Systems, Faculdades Integradas Campos Salles, 2017 to 2020
 
+# casos: os quadrados do site (certos e total). Deixe sem, se o projeto não foi medido em casos.
 # medido: o que foi testado de verdade. limite: o que ainda não foi. Os dois aparecem no site.
 projetos:
   - id: proj-rpa-autocorrecao
     nome: {pt: RPA que se conserta, en: Self-repairing RPA}
     repo: rpa-autocorrecao
+    casos: {certos: 15, total: 15}
     texto:
       pt: Quando o site muda e o robô para, ele investiga a falha, testa um conserto e só aplica depois que uma pessoa aprova.
       en: When a website changes and the bot stops, it investigates the failure, tests a fix and applies it only after a person approves.
@@ -107,6 +109,7 @@ projetos:
   - id: proj-consulta-legal
     nome: {pt: Consulta Legal, en: Legal Q&A}
     repo: consulta-legal
+    casos: {certos: 34, total: 40}
     texto:
       pt: Responde perguntas sobre o CDC e a CLT citando o artigo usado. Se a lei não traz a resposta, diz "não encontrei".
       en: Answers questions about two Brazilian laws, citing the article used. If the law has no answer, it says so.
@@ -121,6 +124,7 @@ projetos:
   - id: proj-contas-a-pagar
     nome: {pt: Contas a Pagar com Agentes, en: Accounts Payable Agents}
     repo: contas-a-pagar-agentes
+    casos: {certos: 20, total: 22}
     texto:
       pt: Seis agentes conferem a nota de um fornecedor e indicam pagar, pedir correção, escalar ou bloquear.
       en: Six agents check a supplier invoice and recommend paying, asking for a correction, escalating or blocking.
@@ -135,6 +139,7 @@ projetos:
   - id: proj-orquestrador
     nome: {pt: Orquestrador de RPA, en: RPA Orchestrator}
     repo: orquestrador-rpa
+    casos: {certos: 60, total: 60}
     texto:
       pt: Distribui tarefas entre robôs, recupera as que travam e registra quem fez o quê.
       en: Distributes tasks among bots, recovers stuck ones and records who did what.
@@ -149,6 +154,7 @@ projetos:
   - id: proj-sentinela
     nome: {pt: Sentinela, en: Sentinela}
     repo: sentinela
+    casos: {certos: 60, total: 60}
     texto:
       pt: Confere se cada afirmação de uma resposta de IA tem apoio nas fontes e acompanha a taxa de alucinação.
       en: Checks whether each claim in an AI answer is supported by its sources and tracks the hallucination rate.
@@ -207,4 +213,4 @@ fatos:
   - {id: idiomas, titulo: Idiomas, fonte: Informado por Bruno, texto: "Português é a língua de trabalho. Em inglês, Bruno lê e escreve, mas ainda não fala. Em espanhol, lê, escreve e entende."}
   - {id: contratacao, titulo: Contratação, fonte: Informado por Bruno, texto: "Bruno tem disponibilidade imediata. Aceita CLT, PJ (tem MEI com CNPJ ativo) e cooperativa. Busca vagas de Tech Lead, desenvolvedor Python sênior, engenheiro de IA e RPA."}
   - {id: local, titulo: Local de trabalho, fonte: LinkedIn, texto: "Bruno mora em São Paulo. Aceita trabalho remoto, ou híbrido na Grande São Paulo. Fora da Grande São Paulo, só remoto."}
-  - {id: este-site, titulo: Este site, fonte: Código deste site, texto: "Este site foi feito em Python com FastAPI. A IA só pode responder com fatos cadastrados, o código confere as provas de cada resposta, e o que ela não sabe fica registrado para Bruno responder."}
+  - {id: este-site, titulo: Este site, fonte: Código deste site, texto: "Este site foi feito em Python com FastAPI, e a interface usa React, Tailwind CSS, shadcn/ui e Magic UI. A IA só pode responder com fatos cadastrados, o código confere as provas de cada resposta, e o que ela não sabe fica registrado para Bruno responder."}

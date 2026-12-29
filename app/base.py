@@ -6,6 +6,7 @@ from functools import cache
 import yaml
 
 from .config import RAIZ
+from .textos import TEXTOS
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,34 @@ class Fato:
 @cache
 def conteudo() -> dict:
     return yaml.safe_load((RAIZ / "conteudo" / "conteudo.yaml").read_text(encoding="utf-8"))
+
+
+def dados_da_pagina(idioma: str) -> dict:
+    """O que o site mostra, em uma língua só. Os campos "detalhes" ficam de fora: são apenas da IA."""
+    c, i = conteudo(), idioma
+    pessoa = {k: v[i] if isinstance(v, dict) else v for k, v in c["pessoa"].items()}
+    return {
+        "idioma": i,
+        "textos": TEXTOS[i],
+        "pessoa": pessoa,
+        "experiencias": [
+            {
+                "empresa": e["empresa"],
+                "periodo": e["periodo"][i],
+                "cargo": e["cargo"][i],
+                "pontos": e["pontos"][i],
+            }
+            for e in c["experiencias"]
+        ],
+        "formacao": c["formacao"][i],
+        "projetos": [
+            {k: p[k][i] for k in ("nome", "texto", "medido", "limite")}
+            | {"repo": p["repo"], "tecnologias": p["tecnologias"], "casos": p.get("casos")}
+            for p in c["projetos"]
+        ],
+        "outros": [{"repo": p["repo"], "texto": p[i]} for p in c["outros_projetos"]],
+        "habilidades": [{"nome": h["nome"][i], "itens": h["itens"]} for h in c["habilidades"]],
+    }
 
 
 def pendencias_iniciais() -> list[str]:

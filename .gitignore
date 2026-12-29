@@ -3,6 +3,7 @@ conteudo/pendencias.yaml
 .mypy_cache/
 .venv/
 __pycache__/
+node_modules/
 *.db
 *.db-*
 .pytest_cache/

@@ -3,28 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Painel do portfólio</title>
-<link rel="icon" href="/icone.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/painel.css">
-<script src="/painel.js" defer></script>
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<script src="/tema.js"></script>
+<link rel="stylesheet" href="/app/estilo.css">
+<script type="module" src="/app/painel.js"></script>
 </head>
 <body>
-<main>
-<form id="entrar" class="via" hidden>
-  <h1>Painel</h1>
-  <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
-  <button>Entrar</button><p role="alert" id="erro"></p>
-</form>
-<div id="dentro" hidden>
-  <h1>Painel</h1>
-  <section><h2>O que a IA não soube responder</h2>
-    <p class="intro">Responda e a IA passa a usar a informação na hora. Escreva só o que é verdade e pode ser público.</p>
-    <div id="lacunas"></div></section>
-  <section><h2>Adicionar informação</h2>
-    <form id="novo" class="via"><label for="titulo">Assunto</label><input id="titulo" maxlength="300" required>
-      <label for="fato">O que a IA pode dizer</label><textarea id="fato" rows="3" maxlength="2000" required></textarea><button>Adicionar</button></form></section>
-  <section><h2>Informações que você adicionou</h2><div id="fatos"></div></section>
-  <section><h2>Mensagens recebidas</h2><div id="mensagens"></div></section>
-  <section><h2>Conversas dos últimos 30 dias</h2><div id="conversas"></div></section>
-</div>
-</main>
+<div id="raiz"></div>
+<noscript>O painel precisa de JavaScript.</noscript>
 </body>
 </html>
