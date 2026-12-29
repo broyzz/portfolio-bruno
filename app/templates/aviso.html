@@ -25,9 +25,9 @@
 <div style="margin-top:18px;font-size:14px;font-weight:700;color:#170A36;">O que a IA não soube</div>
 <div style="margin-top:4px;color:#170A36;word-break:break-word;">{{ a.faltou | join("; ") }}</div>
 {% endif %}
-{% if a.contato %}
+{% if contatos %}
 <div style="margin-top:22px;font-size:14px;font-weight:700;color:#170A36;">Contato de quem escreveu</div>
-<div style="margin:4px 0 16px;color:#170A36;word-break:break-word;">{% if a.nome %}{{ a.nome }}<br>{% endif %}{{ rotulo }}: <strong>{{ a.contato }}</strong></div>
+<div style="margin:4px 0 16px;color:#170A36;word-break:break-word;">{% if a.nome %}{{ a.nome }}<br>{% endif %}{% for rotulo, contato in contatos %}{{ rotulo }}: <strong>{{ contato }}</strong><br>{% endfor %}</div>
 {% for texto, link in botoes %}{{ botao(texto, link, loop.first) }}{% endfor %}
 {% endif %}
 </td></tr>
@@ -35,9 +35,9 @@
 <div style="border-top:2px solid #CFC0FA;padding-top:20px;">
 {% if a.tipo == "pergunta" %}
 <div style="margin-bottom:14px;">Responda no painel para a IA usar essa informação nas próximas perguntas.</div>
-{{ botao("Ensinar a resposta à IA", a.painel, not a.contato) }}
+{{ botao("Ensinar a resposta à IA", a.painel, not contatos) }}
 {% endif %}
-{% if a.contato %}<div>{{ so_aqui }}</div>{% endif %}
+{% if contatos %}<div>{{ so_aqui }}</div>{% endif %}
 </div></td></tr>
 </table>
 <div style="padding:16px 12px 0;{{ fonte }}font-size:13px;line-height:19px;color:#5B4E80;">Aviso automático do seu portfólio.</div>

@@ -305,19 +305,49 @@ def test_resposta_conhecida_nao_gera_aviso(cliente, monkeypatch):
 
 
 def test_duvida_com_contato_vai_por_email_e_nao_fica_no_banco(cliente):
-    dados = {"pergunta": "Ele sabe\nKubernetes?", "faltou": ["Kubernetes"], "contato": "ana@empresa.com"}
+    dados = {"pergunta": "Ele sabe\nKubernetes?", "faltou": ["Kubernetes"], "nome": "Ana Souza"}
+    dados |= {"email": "ana@empresa.com", "telefone": "(11) 91234-5678", "linkedin": "linkedin.com/in/ana"}
     assert cliente.post("/api/duvida", json=dados).status_code == 200
     (aviso,) = CorreioFalso.enviados
     assert aviso["To"] == "bruno@teste.com"
     assert aviso["Reply-To"] == "ana@empresa.com"
     assert "Kubernetes?" in aviso["Subject"]
     assert "/painel" in aviso.get_body(("plain",)).get_content()
-    assert "ana@empresa.com" not in tudo_gravado()
+    texto = aviso.get_body(("plain",)).get_content().replace("=\n", "")
+    for esperado in ("Ana Souza", "mail.google.com", "wa.me/5511912345678", "https://linkedin.com/in/ana"):
+        assert esperado in texto
+    assert not any(x in tudo_gravado() for x in ("Ana Souza", "ana@empresa.com", "91234", "in/ana"))
+
+
+@pytest.mark.parametrize(
+    ("campos", "motivo"),
+    [
+        ({}, "sem_contato"),
+        ({"nome": "Ana"}, "sem_contato"),
+        ({"email": "ana"}, "email_invalido"),
+        ({"email": "ana@empresa.com", "telefone": "123"}, "telefone_invalido"),
+        ({"linkedin": "https://golpe.com/in/ana"}, "linkedin_invalido"),
+        ({"telefone": "ana@empresa.com"}, "telefone_invalido"),
+    ],
+)
+def test_duvida_confere_cada_campo(cliente, campos, motivo):
+    r = cliente.post("/api/duvida", json={"pergunta": "Kubernetes?", **campos})
+    assert (r.status_code, r.json()["detail"]) == (422, motivo)
+    assert not CorreioFalso.enviados
+
+
+@pytest.mark.parametrize("campo", ["email", "telefone", "linkedin"])
+def test_duvida_aceita_um_contato_so(cliente, campo):
+    valor = {"email": "ana@empresa.com", "telefone": "(11) 91234-5678", "linkedin": "linkedin.com/in/ana"}[
+        campo
+    ]
+    assert cliente.post("/api/duvida", json={"pergunta": "Kubernetes?", campo: valor}).status_code == 200
+    assert len(CorreioFalso.enviados) == 1
 
 
 def aviso_de(contato, texto="Ele usa Kubernetes?", **campos):
     return correio.Aviso(
-        "Assunto", "Título", "Explicação", texto, "https://site/painel", contato=contato, **campos
+        "Assunto", "Título", "Explicação", texto, "https://site/painel", contatos=[contato], **campos
     )
 
 
@@ -372,7 +402,7 @@ def test_painel_edita_resposta_e_encerra_a_sessao(cliente):
 @pytest.mark.parametrize(
     ("caminho", "dados"),
     [
-        ("/api/duvida", {"pergunta": "Kubernetes?", "contato": "(11) 91234-5678"}),
+        ("/api/duvida", {"pergunta": "Kubernetes?", "telefone": "(11) 91234-5678"}),
         ("/api/contato", {"nome": "Ana", "email": "ana@empresa.com", "texto": "Oi"}),
     ],
 )

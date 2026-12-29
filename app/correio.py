@@ -18,6 +18,7 @@ EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 # O texto vem de visitantes: o autoescape impede que ele vire HTML dentro do e-mail.
 modelos = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"), autoescape=True)
 
+ROTULOS = {"email": "E-mail", "linkedin": "LinkedIn", "telefone": "Telefone"}
 SO_AQUI = "Estes dados só existem neste e-mail. O site não guarda contatos."
 RASCUNHO = {
     "pt": {
@@ -37,7 +38,7 @@ RASCUNHO = {
 
 @dataclass
 class Aviso:
-    """O que o e-mail mostra. `tipo` é "pergunta" ou "mensagem"; `contato` pode ficar vazio."""
+    """O que o e-mail mostra. `tipo` é "pergunta" ou "mensagem"; `contatos` pode ficar vazio."""
 
     assunto: str
     titulo: str
@@ -47,7 +48,7 @@ class Aviso:
     tipo: str = "pergunta"
     faltou: list[str] = field(default_factory=list)
     nome: str = ""
-    contato: str = ""
+    contatos: list[str] = field(default_factory=list)
     idioma: str = "pt"
 
 
@@ -82,23 +83,25 @@ def acoes(a: Aviso) -> list[tuple[str, str]]:
     trecho = a.texto if len(a.texto) <= 400 else f"{a.texto[:400]}..."
     ola = f"{r['ola']}, {a.nome}!" if a.nome else f"{r['ola']}!"
     corpo = quote(f'{ola}\n\n{r[a.tipo]}\n"{trecho}"\n\n', safe="")
-    match tipo_de_contato(a.contato):
-        case "email":
-            para, assunto = quote(a.contato, safe="@"), quote(r["assunto"], safe="")
-            gmail = f"https://mail.google.com/mail/?view=cm&fs=1&to={para}&su={assunto}&body={corpo}"
-            return [
-                ("Abrir rascunho no Gmail", gmail),
-                ("Usar outro app de e-mail", f"mailto:{para}?subject={assunto}&body={corpo}"),
-            ]
-        case "linkedin":
-            endereco = re.sub(r"^https?://", "", a.contato, flags=re.IGNORECASE)
-            return [("Abrir perfil no LinkedIn", f"https://{endereco}")]
-        case "telefone" if numero := numero_internacional(a.contato):
-            return [
-                ("Responder no WhatsApp", f"https://wa.me/{numero}?text={corpo}"),
-                ("Ligar", f"tel:+{numero}"),
-            ]
-    return []
+    botoes = []
+    for contato in a.contatos:
+        match tipo_de_contato(contato):
+            case "email":
+                para, assunto = quote(contato, safe="@"), quote(r["assunto"], safe="")
+                gmail = f"https://mail.google.com/mail/?view=cm&fs=1&to={para}&su={assunto}&body={corpo}"
+                botoes += [
+                    ("Abrir rascunho no Gmail", gmail),
+                    ("Usar outro app de e-mail", f"mailto:{para}?subject={assunto}&body={corpo}"),
+                ]
+            case "linkedin":
+                endereco = re.sub(r"^https?://", "", contato, flags=re.IGNORECASE)
+                botoes += [("Abrir perfil no LinkedIn", f"https://{endereco}")]
+            case "telefone" if numero := numero_internacional(contato):
+                botoes += [
+                    ("Responder no WhatsApp", f"https://wa.me/{numero}?text={corpo}"),
+                    ("Ligar", f"tel:+{numero}"),
+                ]
+    return botoes
 
 
 def montar(a: Aviso) -> EmailMessage:
@@ -107,23 +110,21 @@ def montar(a: Aviso) -> EmailMessage:
     m["Subject"] = " ".join(a.assunto.split())[:150]
     m["From"] = formataddr(("Portfólio do Bruno", config.EMAIL_USUARIO))
     m["To"] = config.EMAIL_DESTINO or config.EMAIL_USUARIO
-    if tipo_de_contato(a.contato) == "email":
-        m["Reply-To"] = a.contato  # responder o aviso já responde à pessoa
+    if email := next((c for c in a.contatos if tipo_de_contato(c) == "email"), ""):
+        m["Reply-To"] = email  # responder o aviso já responde à pessoa
     botoes = acoes(a)
-    rotulo = {"email": "E-mail", "linkedin": "LinkedIn", "telefone": "Telefone"}.get(
-        tipo_de_contato(a.contato), ""
-    )
+    contatos = [(ROTULOS[tipo_de_contato(c)], c) for c in a.contatos]
     partes = [a.titulo, a.explicacao, f"{a.tipo.capitalize()}:\n{a.texto}"]
     if a.faltou:
         partes.append(f"O que a IA não soube: {'; '.join(a.faltou)}")
-    if a.contato:
-        partes.append("\n".join(filter(None, [a.nome, f"{rotulo}: {a.contato}"])))
+    if contatos:
+        partes.append("\n".join(filter(None, [a.nome, *(f"{rotulo}: {c}" for rotulo, c in contatos)])))
     partes += [f"{texto}:\n{link}" for texto, link in botoes]
     partes.append(f"Painel:\n{a.painel}" if a.tipo == "pergunta" else SO_AQUI)
-    if a.contato and a.tipo == "pergunta":
+    if contatos and a.tipo == "pergunta":
         partes.append(SO_AQUI)
     m.set_content("\n\n".join(partes))
-    html = modelos.get_template("aviso.html").render(a=a, botoes=botoes, rotulo=rotulo, so_aqui=SO_AQUI)
+    html = modelos.get_template("aviso.html").render(a=a, botoes=botoes, contatos=contatos, so_aqui=SO_AQUI)
     m.add_alternative(html, subtype="html")
     return m
 

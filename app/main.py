@@ -34,6 +34,10 @@ def _limite(maximo: int) -> StringConstraints:
     return StringConstraints(strip_whitespace=True, min_length=1, max_length=maximo)
 
 
+def _opcional(maximo: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, max_length=maximo)
+
+
 class Fala(BaseModel):
     autor: Literal["visitante", "assistente"]
     texto: Annotated[str, _limite(3000)]
@@ -61,7 +65,10 @@ class Duvida(BaseModel):
 
     pergunta: Annotated[str, _limite(3000)]
     faltou: Annotated[list[Annotated[str, _limite(3000)]], Field(max_length=5)] = []
-    contato: Annotated[str, _limite(200)]
+    nome: Annotated[str, _opcional(100)] = ""
+    email: Annotated[str, _opcional(200)] = ""
+    telefone: Annotated[str, _opcional(40)] = ""
+    linkedin: Annotated[str, _opcional(200)] = ""
 
 
 class NovoFato(BaseModel):
@@ -191,7 +198,7 @@ def contato(m: Mensagem, request: Request) -> dict:
             texto=m.texto,
             tipo="mensagem",
             nome=m.nome,
-            contato=m.email,
+            contatos=[m.email],
             idioma=assistente.idioma_da_pergunta(m.texto, "pt"),
             painel=link_do_painel(request),
         )
@@ -204,8 +211,13 @@ def contato(m: Mensagem, request: Request) -> dict:
 @app.post("/api/duvida", dependencies=[Depends(mesma_origem)])
 def duvida(d: Duvida, request: Request) -> dict:
     """Manda a pergunta e o contato por e-mail, para o Bruno responder. O contato não é gravado."""
-    if not correio.tipo_de_contato(d.contato):
-        raise HTTPException(422, "contato_invalido")
+    campos = {"email": d.email, "telefone": d.telefone, "linkedin": d.linkedin}
+    contatos = {campo: valor for campo, valor in campos.items() if valor}
+    if not contatos:
+        raise HTTPException(422, "sem_contato")
+    for campo, valor in contatos.items():
+        if correio.tipo_de_contato(valor) != campo:
+            raise HTTPException(422, f"{campo}_invalido")
     banco.preparar()
     if banco.passou_do_limite(f"duvida:{visitante(request)}", 6, 3600):
         raise HTTPException(429, "devagar")
@@ -217,7 +229,8 @@ def duvida(d: Duvida, request: Request) -> dict:
             "e ela deixou um contato para falar com você.",
             texto=d.pergunta,
             faltou=d.faltou,
-            contato=d.contato,
+            nome=d.nome,
+            contatos=list(contatos.values()),
             idioma=assistente.idioma_da_pergunta(d.pergunta, "pt"),
             painel=link_do_painel(request),
         )
@@ -237,7 +250,7 @@ def avisar_bruno(aviso: correio.Aviso) -> bool:
 
     Avisos com contato têm teto próprio, para não ficarem sem vaga por causa dos outros.
     """
-    if banco.passou_do_limite("email:contato" if aviso.contato else "email:lacuna", 50, banco.DIA):
+    if banco.passou_do_limite("email:contato" if aviso.contatos else "email:lacuna", 50, banco.DIA):
         return False
     return correio.avisar(aviso)
 

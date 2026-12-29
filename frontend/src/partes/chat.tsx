@@ -16,11 +16,12 @@ export function Chat({ dados }: { dados: Dados }) {
   const conversa = useRef<HTMLDivElement>(null)
   const pensando = trocas.some((x) => !x.resposta && !x.erro)
 
-  // Mantém o começo da última pergunta à vista, sem mexer na rolagem da página.
+  // Mantém a última pergunta à vista. A conversa cresce com a página, sem rolagem própria.
   useEffect(() => {
-    const caixa = conversa.current
-    const ultima = caixa?.lastElementChild as HTMLElement | null
-    if (caixa && ultima) caixa.scrollTop = ultima.offsetTop - caixa.offsetTop
+    const ultima = conversa.current?.lastElementChild
+    if (!ultima) return
+    const { top, bottom } = ultima.getBoundingClientRect()
+    if (top < 0 || bottom > innerHeight) ultima.scrollIntoView({ block: bottom - top > innerHeight ? "start" : "nearest" })
   }, [trocas])
 
   async function perguntar(pergunta: string) {
@@ -67,10 +68,10 @@ export function Chat({ dados }: { dados: Dados }) {
         role="log"
         aria-live="polite"
         aria-busy={pensando}
-        className="max-h-[min(34rem,70svh)] overflow-y-auto overscroll-contain empty:hidden"
+        className="empty:hidden"
       >
         {trocas.map((x) => (
-          <article key={x.id} className="border-b-2 p-5 sm:p-6">
+          <article key={x.id} className="scroll-my-4 border-b-2 p-5 sm:p-6">
             <p className="max-h-36 overflow-auto font-semibold wrap-anywhere whitespace-pre-wrap text-muted-foreground">
               <span className="sr-only">{t.js.voce}: </span>
               {x.pergunta}
@@ -167,28 +168,42 @@ function Resultado({ pergunta, resposta, textos: t }: { pergunta: string; respos
   )
 }
 
-/** Quando a IA não sabe, oferece levar a pergunta ao Bruno, com um contato para a resposta. */
+const CAMPOS = [
+  { nome: "nome", tipo: "text", completar: "name", maximo: 100 },
+  { nome: "email", tipo: "email", completar: "email", maximo: 200 },
+  { nome: "telefone", tipo: "tel", completar: "tel", maximo: 40 },
+  { nome: "linkedin", tipo: "url", completar: "url", maximo: 200 },
+] as const
+
+/** Quando a IA não sabe, a pessoa pode deixar um contato. Nenhum campo é obrigatório. */
 function PedirContato({ pergunta, faltou, textos: t }: { pergunta: string; faltou: string[]; textos: Record<string, string> }) {
   const id = useId()
-  const [contato, setContato] = useState("")
-  const [situacao, setSituacao] = useState<"livre" | "enviando" | "enviado">("livre")
+  const [situacao, setSituacao] = useState<"livre" | "enviando" | "sem_contato" | "enviado">("livre")
+  const [contatos, setContatos] = useState("")
   const [erro, setErro] = useState("")
   const retorno = useRef<HTMLParagraphElement>(null)
 
   // O retorno pode nascer abaixo da área visível da conversa.
   useEffect(() => {
-    if (erro || situacao === "enviado") retorno.current?.scrollIntoView({ block: "nearest" })
+    if (erro || situacao === "enviado" || situacao === "sem_contato") retorno.current?.scrollIntoView({ block: "nearest" })
   }, [erro, situacao])
 
-  async function enviar(e: FormEvent) {
+  async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setSituacao("enviando")
+    const form = new FormData(e.currentTarget)
+    const dados = Object.fromEntries(CAMPOS.map((c) => [c.nome, String(form.get(c.nome)).trim()]))
+    const deixados = [dados.email, dados.telefone, dados.linkedin].filter(Boolean)
     setErro("")
+    // A pergunta já foi registrada quando a IA respondeu. Sem contato, não há mais nada a enviar.
+    if (!deixados.length) return setSituacao("sem_contato")
+    setSituacao("enviando")
     try {
-      await chamar("/api/duvida", "POST", { pergunta, faltou, contato })
+      await chamar("/api/duvida", "POST", { pergunta, faltou, ...dados })
+      setContatos(deixados.join(", "))
       setSituacao("enviado")
     } catch (x) {
-      setErro(t[(x as Error).message] ?? t.nao_enviada)
+      const motivo = (x as Error).message
+      setErro(motivo in t ? motivo : "nao_enviada")
       setSituacao("livre")
     }
   }
@@ -196,31 +211,41 @@ function PedirContato({ pergunta, faltou, textos: t }: { pergunta: string; falto
   if (situacao === "enviado")
     return (
       <p ref={retorno} role="status" className="mt-3 scroll-m-10 border-t-2 border-foreground/15 pt-3 font-semibold">
-        {t.contato_enviado} {contato}
+        {t.contato_enviado} {contatos}
       </p>
     )
   return (
-    <form onSubmit={(e) => void enviar(e)} className="mt-3 border-t-2 border-foreground/15 pt-3">
-      <Label htmlFor={id} className="mb-2 text-base font-semibold">
-        {t.contato_campo}
-      </Label>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          id={id}
-          value={contato}
-          onChange={(e) => setContato(e.target.value)}
-          maxLength={200}
-          required
-          aria-invalid={erro !== ""}
-          aria-describedby={`${id}-nota`}
-          className="min-w-0 flex-[1_1_12rem] bg-card"
-        />
-        <Button type="submit" disabled={situacao === "enviando"} className="h-auto min-h-12 max-w-full px-5 whitespace-normal">
-          {t.contato_enviar}
-        </Button>
+    <form noValidate onSubmit={(e) => void enviar(e)} className="mt-3 border-t-2 border-foreground/15 pt-3 pb-1">
+      <p className="text-base font-semibold">{t.contato_titulo}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {CAMPOS.map((c) => (
+          <div key={c.nome} className="grid min-w-0 gap-1.5">
+            <Label htmlFor={`${id}-${c.nome}`} className="text-[.95rem] font-semibold">
+              {t[`campo_${c.nome}`]}
+            </Label>
+            <Input
+              id={`${id}-${c.nome}`}
+              name={c.nome}
+              type={c.tipo}
+              autoComplete={c.completar}
+              maxLength={c.maximo}
+              aria-invalid={erro === `${c.nome}_invalido`}
+              aria-describedby={`${id}-nota`}
+              className="min-w-0 bg-card"
+            />
+          </div>
+        ))}
       </div>
-      <p id={`${id}-nota`} role={erro ? "alert" : undefined} ref={retorno} className={erro ? "mt-2 scroll-m-10 font-semibold" : "mt-2 text-sm"}>
-        {erro || t.contato_nota}
+      {erro || situacao === "sem_contato" ? (
+        <p ref={retorno} role={erro ? "alert" : "status"} className="mt-4 scroll-m-10 font-semibold">
+          {t[erro || "sem_contato"]}
+        </p>
+      ) : null}
+      <Button type="submit" disabled={situacao === "enviando"} className="mt-4 w-full sm:w-auto">
+        {t.contato_enviar}
+      </Button>
+      <p id={`${id}-nota`} className="mt-3 text-sm">
+        {t.contato_nota}
       </p>
     </form>
   )
