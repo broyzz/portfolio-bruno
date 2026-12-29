@@ -43,7 +43,7 @@ Tudo fica no `.env`, que não vai para o Git.
 | `EMAIL_SENHA_APP` | [Senha de app](https://myaccount.google.com/apppasswords) desse Gmail. Não é a senha da conta | vazio |
 | `EMAIL_DESTINO` | Quem recebe os avisos | o próprio `EMAIL_USUARIO` |
 
-Sem o e-mail configurado, perguntas e mensagens com contato aparecem só no painel. O aviso traz botões conforme o contato: rascunho no Gmail, perfil no LinkedIn ou conversa no WhatsApp. Telefone sem código do país é tratado como do Brasil. São no máximo 50 avisos por dia de perguntas sem resposta e outros 50 com contato.
+Sem o e-mail configurado, as perguntas sem resposta aparecem só no painel. Mensagens e contatos não são aceitos: a pessoa vê seu e-mail para escrever direto. O aviso traz botões conforme o contato: rascunho no Gmail, perfil no LinkedIn ou conversa no WhatsApp. Telefone sem código do país é tratado como do Brasil. São no máximo 50 avisos por dia de perguntas sem resposta e outros 50 com contato.
 
 Para o painel já nascer com dúvidas a responder, crie `conteudo/pendencias.yaml`. Ele também fica fora do Git:
 
@@ -112,10 +112,20 @@ As respostas dadas no painel do seu computador ficam no `dados.db` e não vão p
 
 ## Privacidade
 
-- Perguntas são apagadas depois de 30 dias. E-mails e números longos são ocultados antes de gravar.
-- As pendências, as mensagens e os contatos deixados no chat ficam até você tratar. O contato não é enviado à IA.
+- Contatos e mensagens de visitantes vão só por e-mail. Não são gravados no banco nem aparecem nos logs. Se o envio falhar, a pessoa é avisada na hora.
+- Perguntas são apagadas depois de 30 dias, ou antes, pelo painel. E-mails, perfis do LinkedIn e números longos são ocultados antes de gravar e de enviar à IA.
+- As perguntas sem resposta ficam até você tratar. Depois disso, o site guarda só o assunto e a sua resposta.
 - O IP nunca é gravado, só um resumo que muda todo dia.
 - Na camada gratuita do Gemini, o Google pode usar o que for enviado. O site avisa o visitante para não mandar dados pessoais.
+
+## Segurança
+
+- **Painel:** senha de 12 caracteres ou mais, 8 tentativas a cada 15 minutos e sessão de 12 horas. Sair ou trocar a senha cancela a sessão no servidor.
+- **Pedidos:** têm limite de tamanho e de uso por visitante. Pedidos de outros sites são recusados.
+- **Páginas:** a política de conteúdo (CSP) só permite arquivos do próprio site.
+- **E-mails:** o texto do visitante nunca vira HTML.
+- **Dependências:** a CI procura falhas conhecidas a cada envio.
+- **Cópia das respostas:** no painel, **Respostas > Baixar cópia** salva tudo em um arquivo, e **Restaurar cópia** traz de volta o que faltar.
 
 ## Estrutura
 
