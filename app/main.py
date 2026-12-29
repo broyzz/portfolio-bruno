@@ -9,15 +9,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
-from . import assistente, banco, config
-from .base import conteudo, fatos_do_arquivo
-from .textos import TEXTOS
+from . import assistente, banco, config, correio
+from .base import dados_da_pagina, fatos_do_arquivo
 
 log = logging.getLogger("uvicorn.error")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -49,6 +48,14 @@ class Mensagem(BaseModel):
     ]
     texto: Annotated[str, _limite(3000)]
     empresa_site: str = ""  # campo invisível: só robôs preenchem
+
+
+class Duvida(BaseModel):
+    """Pergunta que a IA não soube responder, com o contato de quem perguntou."""
+
+    pergunta: Annotated[str, _limite(3000)]
+    faltou: Annotated[list[Annotated[str, _limite(3000)]], Field(max_length=5)] = []
+    contato: Annotated[str, _limite(200)]
 
 
 class NovoFato(BaseModel):
@@ -88,7 +95,7 @@ def visitante(request: Request) -> str:
 
 
 def pagina(request: Request, idioma: str) -> HTMLResponse:
-    return modelos.TemplateResponse(request, "site.html", {"c": conteudo(), "i": idioma, "t": TEXTOS[idioma]})
+    return modelos.TemplateResponse(request, "site.html", {"d": dados_da_pagina(idioma)})
 
 
 @app.get("/")
@@ -102,7 +109,7 @@ def ingles(request: Request) -> HTMLResponse:
 
 
 @app.post("/api/perguntar", dependencies=[Depends(mesma_origem)])
-def perguntar(p: Pergunta, request: Request) -> dict:
+def perguntar(p: Pergunta, request: Request, depois: BackgroundTasks) -> dict:
     if not config.GEMINI_API_KEY:
         raise HTTPException(503, "desligado")
     banco.preparar()
@@ -120,6 +127,21 @@ def perguntar(p: Pergunta, request: Request) -> dict:
         raise HTTPException(503, "indisponivel") from erro
     for falta in r.faltou:
         banco.registrar_lacuna(falta, p.texto, r.motivo)
+    if r.faltou:
+        # Sai depois da resposta, para o visitante não esperar o envio.
+        pergunta = banco.ocultar_pessoais(p.texto)
+        depois.add_task(
+            avisar_bruno,
+            correio.Aviso(
+                assunto=f"Portfólio: pergunta sem resposta - {pergunta}",
+                titulo="A IA não soube responder",
+                explicacao="Alguém fez uma pergunta no seu portfólio e a IA não tinha a informação. "
+                "Se a pessoa deixar um contato, você recebe outro e-mail com ele.",
+                texto=pergunta,
+                faltou=[banco.ocultar_pessoais(f) for f in r.faltou],
+                painel=link_do_painel(request),
+            ),
+        )
     banco.registrar_conversa(p.texto, r.texto, r.situacao, r.motivo)
     return {"situacao": r.situacao, "texto": r.texto, "provas": r.provas, "faltou": r.faltou}
 
@@ -132,7 +154,62 @@ def contato(m: Mensagem, request: Request) -> dict:
     if banco.passou_do_limite(f"contato:{visitante(request)}", 3, 3600):
         raise HTTPException(429, "devagar")
     banco.salvar_mensagem(m.nome, m.email, m.texto)
+    avisar_bruno(
+        correio.Aviso(
+            assunto=f"Portfólio: mensagem de {m.nome}",
+            titulo="Você recebeu uma mensagem",
+            explicacao="Alguém escreveu pelo formulário de contato do seu portfólio.",
+            texto=m.texto,
+            tipo="mensagem",
+            nome=m.nome,
+            contato=m.email,
+            idioma=assistente.idioma_da_pergunta(m.texto, "pt"),
+            painel=link_do_painel(request),
+        )
+    )
     return {"ok": True}
+
+
+@app.post("/api/duvida", dependencies=[Depends(mesma_origem)])
+def duvida(d: Duvida, request: Request) -> dict:
+    """Guarda a pergunta com o contato e avisa o Bruno, para ele responder direto à pessoa."""
+    if not correio.tipo_de_contato(d.contato):
+        raise HTTPException(422, "contato_invalido")
+    banco.preparar()
+    if banco.passou_do_limite(f"duvida:{visitante(request)}", 6, 3600):
+        raise HTTPException(429, "devagar")
+    texto = d.pergunta
+    if d.faltou and d.faltou != [d.pergunta]:
+        texto += f"\n\nO que a IA não soube: {'; '.join(d.faltou)}"
+    banco.salvar_mensagem("Pergunta que a IA não soube", d.contato, texto)
+    avisar_bruno(
+        correio.Aviso(
+            assunto=f"Portfólio: pedem sua resposta - {d.pergunta}",
+            titulo="Uma pessoa espera sua resposta",
+            explicacao="Ela fez uma pergunta no seu portfólio, a IA não soube responder, "
+            "e ela deixou um contato para falar com você.",
+            texto=d.pergunta,
+            faltou=d.faltou,
+            contato=d.contato,
+            idioma=assistente.idioma_da_pergunta(d.pergunta, "pt"),
+            painel=link_do_painel(request),
+        )
+    )
+    return {"ok": True}
+
+
+def link_do_painel(request: Request) -> str:
+    """Na Vercel, usa o endereço oficial do site, e não o que veio no pedido."""
+    return f"https://{config.DOMINIO}/painel" if config.DOMINIO else f"{request.base_url}painel"
+
+
+def avisar_bruno(aviso: correio.Aviso) -> None:
+    """Envia o e-mail, com um teto diário para ninguém usar o site para lotar a caixa dele.
+
+    Avisos com contato têm teto próprio, para não ficarem sem vaga por causa dos outros.
+    """
+    if not banco.passou_do_limite("email:contato" if aviso.contato else "email:lacuna", 50, banco.DIA):
+        correio.avisar(aviso)
 
 
 # Painel

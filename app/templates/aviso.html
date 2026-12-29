@@ -1,0 +1,47 @@
+{# E-mail: tabelas e estilo em cada elemento, porque Gmail e Outlook ignoram boa parte do CSS. #}
+{% set fonte = "font-family:Archivo,'Segoe UI',Helvetica,Arial,sans-serif;" %}
+{% macro botao(texto, link, principal) %}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-block;margin:0 8px 10px 0;"><tr>
+<td bgcolor="{{ '#5424E4' if principal else '#FFFFFF' }}" style="border:2px solid #5424E4;border-radius:10px;">
+<a href="{{ link }}" target="_blank" style="display:inline-block;padding:12px 20px;{{ fonte }}font-size:15px;font-weight:700;text-decoration:none;color:{{ '#FFFFFF' if principal else '#5424E4' }};">{{ texto }}</a>
+</td></tr></table>
+{% endmacro %}
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{ a.titulo }}</title></head>
+<body style="margin:0;padding:0;background:#F4F0FF;">
+<div style="display:none;max-height:0;overflow:hidden;">{{ a.texto[:120] }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F0FF"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="max-width:600px;border-radius:16px;overflow:hidden;">
+<tr><td bgcolor="#5424E4" style="padding:28px 32px;{{ fonte }}color:#FFFFFF;">
+<div style="font-size:15px;color:#E4DBFF;">Portfólio de Bruno Oliveira Marques</div>
+<div style="margin-top:8px;font-size:26px;line-height:32px;font-weight:800;color:#FFFFFF;">{{ a.titulo }}</div>
+</td></tr>
+<tr><td style="padding:28px 32px 8px;{{ fonte }}font-size:16px;line-height:25px;color:#5B4E80;">
+{{ a.explicacao }}
+<div style="margin-top:22px;font-size:14px;font-weight:700;color:#170A36;">{{ a.tipo | capitalize }}</div>
+<div style="margin-top:6px;padding:16px 18px;background:#F4F0FF;border-radius:10px;font-size:18px;line-height:27px;color:#170A36;white-space:pre-wrap;word-break:break-word;">{{ a.texto }}</div>
+{% if a.faltou and a.faltou != [a.texto] %}
+<div style="margin-top:18px;font-size:14px;font-weight:700;color:#170A36;">O que a IA não soube</div>
+<div style="margin-top:4px;color:#170A36;word-break:break-word;">{{ a.faltou | join("; ") }}</div>
+{% endif %}
+{% if a.contato %}
+<div style="margin-top:22px;font-size:14px;font-weight:700;color:#170A36;">Contato de quem escreveu</div>
+<div style="margin:4px 0 16px;color:#170A36;word-break:break-word;">{% if a.nome %}{{ a.nome }}<br>{% endif %}{{ rotulo }}: <strong>{{ a.contato }}</strong></div>
+{% for texto, link in botoes %}{{ botao(texto, link, loop.first) }}{% endfor %}
+{% endif %}
+</td></tr>
+<tr><td style="padding:16px 32px 24px;{{ fonte }}font-size:15px;line-height:23px;color:#5B4E80;">
+<div style="border-top:2px solid #CFC0FA;padding-top:20px;">
+{% if a.tipo == "pergunta" %}
+<div style="margin-bottom:14px;">Responda no painel para a IA usar essa informação nas próximas perguntas.</div>
+{{ botao("Ensinar a resposta à IA", a.painel, not a.contato) }}
+{% else %}
+{{ botao("Ver no painel", a.painel, false) }}
+{% endif %}
+</div></td></tr>
+</table>
+<div style="padding:16px 12px 0;{{ fonte }}font-size:13px;line-height:19px;color:#5B4E80;">Aviso automático do seu portfólio.</div>
+</td></tr></table>
+</body>
+</html>
