@@ -4,7 +4,9 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](pyproject.toml)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
 
-Site em português e inglês, com tema claro e escuro: https://portfolio-bruno-sage.vercel.app
+**Veja no ar: [portfolio-bruno-sage.vercel.app](https://portfolio-bruno-sage.vercel.app)**
+
+Site em português e inglês, com tema claro e escuro. É o meu portfólio e também um projeto aberto: você pode [usar no seu](#use-no-seu-portfólio), mantendo os créditos.
 
 O recrutador pergunta, a IA responde e mostra a fonte. Quando ela não sabe, avisa o Bruno por e-mail, com o link do painel, e pede um contato, que segue em outro e-mail. Ele responde no painel, e ela passa a usar essa resposta nas próximas perguntas.
 
@@ -50,6 +52,29 @@ Para o painel já nascer com dúvidas a responder, crie `conteudo/pendencias.yam
 ```yaml
 pendencias:
   - "Quantas pessoas Bruno já liderou ao mesmo tempo?"
+```
+
+## Use no seu portfólio
+
+1. Faça um fork, ou baixe o projeto, e siga os passos de [Como rodar](#como-rodar-powershell).
+2. Troque os dados em `conteudo/conteudo.yaml`: contato, experiências, projetos e o que a IA pode dizer. Ela só responde com o que estiver ali e no painel.
+3. Troque o meu nome nos textos. Este comando mostra onde ele aparece:
+
+   ```powershell
+   git grep -n "Bruno" -- app conteudo frontend/src
+   ```
+
+   Os principais arquivos são `app/textos.py`, `app/assistente.py`, `app/correio.py` e `app/templates/aviso.html`.
+4. Se quiser, mude as cores em `frontend/src/estilo.css` e gere a [interface](#interface) de novo.
+5. Rode os testes. Alguns conferem os meus dados e precisam ser adaptados aos seus.
+6. [Publique na Vercel](#como-publicar-na-vercel) com as suas próprias chaves.
+
+### Créditos
+
+A [licença MIT](LICENSE) permite usar, mudar e publicar, desde que o aviso de copyright e o texto da licença continuem no projeto. Peço também que você deixe o crédito no seu README, como fiz com o Enrique:
+
+```markdown
+Baseado no [portfólio com IA do Bruno Oliveira Marques](https://github.com/broyzz/portfolio-bruno).
 ```
 
 ## Interface
