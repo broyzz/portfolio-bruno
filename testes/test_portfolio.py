@@ -176,7 +176,7 @@ def cliente(request, tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATABASE_URL", POSTGRES if request.param == "postgres" else "")
     if request.param == "postgres":
         with banco.conectar() as sql:
-            sql("DROP TABLE IF EXISTS lacunas, fatos, conversas, mensagens, limites")
+            sql("DROP TABLE IF EXISTS lacunas, fatos, conversas, mensagens, limites, sessoes")
     monkeypatch.setattr(config, "NA_VERCEL", False)
     monkeypatch.setattr(config, "PAINEL_SENHA", SENHA)
     monkeypatch.setattr(config, "GEMINI_API_KEY", "teste")
@@ -270,12 +270,21 @@ def test_outro_site_nao_usa_a_api(cliente):
     assert r.status_code == 403
 
 
-def test_contato_chega_ao_painel(cliente):
-    dados = {"nome": "Ana", "email": "ana@empresa.com", "texto": "Tenho uma vaga"}
+def tudo_gravado():
+    """Todo o conteúdo do banco, para provar que um dado não ficou em lugar nenhum."""
+    with banco.conectar() as sql:
+        tabelas = ("lacunas", "fatos", "conversas", "mensagens", "limites", "sessoes")
+        return str([[dict(x) for x in sql(f"SELECT * FROM {t}").fetchall()] for t in tabelas])
+
+
+def test_mensagem_vai_por_email_e_nao_fica_no_banco(cliente):
+    dados = {"nome": "Ana Souza", "email": "ana@empresa.com", "texto": "Tenho uma vaga"}
     assert cliente.post("/api/contato", json=dados).status_code == 200
     assert cliente.post("/api/contato", json={**dados, "empresa_site": "robo"}).status_code == 200
-    cliente.post("/api/painel/entrar", json={"senha": SENHA})
-    assert [m["nome"] for m in cliente.get("/api/painel").json()["mensagens"]] == ["Ana"]
+    (aviso,) = CorreioFalso.enviados
+    assert "Ana Souza" in aviso.get_body(("plain",)).get_content()
+    gravado = tudo_gravado()
+    assert not any(x in gravado for x in ("Ana Souza", "ana@empresa.com", "Tenho uma vaga"))
 
 
 def test_toda_pergunta_sem_resposta_avisa_com_o_link_do_painel(cliente, monkeypatch):
@@ -295,7 +304,7 @@ def test_resposta_conhecida_nao_gera_aviso(cliente, monkeypatch):
     assert not CorreioFalso.enviados
 
 
-def test_duvida_com_contato_avisa_o_bruno_e_vai_para_o_painel(cliente):
+def test_duvida_com_contato_vai_por_email_e_nao_fica_no_banco(cliente):
     dados = {"pergunta": "Ele sabe\nKubernetes?", "faltou": ["Kubernetes"], "contato": "ana@empresa.com"}
     assert cliente.post("/api/duvida", json=dados).status_code == 200
     (aviso,) = CorreioFalso.enviados
@@ -303,8 +312,7 @@ def test_duvida_com_contato_avisa_o_bruno_e_vai_para_o_painel(cliente):
     assert aviso["Reply-To"] == "ana@empresa.com"
     assert "Kubernetes?" in aviso["Subject"]
     assert "/painel" in aviso.get_body(("plain",)).get_content()
-    cliente.post("/api/painel/entrar", json={"senha": SENHA})
-    assert cliente.get("/api/painel").json()["mensagens"][0]["email"] == "ana@empresa.com"
+    assert "ana@empresa.com" not in tudo_gravado()
 
 
 def aviso_de(contato, texto="Ele usa Kubernetes?", **campos):
@@ -348,15 +356,121 @@ def test_rascunho_na_lingua_de_quem_perguntou():
     )
 
 
-def test_falha_no_email_nao_perde_a_pergunta(cliente, monkeypatch):
+def test_painel_edita_resposta_e_encerra_a_sessao(cliente):
+    cliente.post("/api/painel/entrar", json={"senha": SENHA})
+    cliente.post("/api/painel/fatos", json={"titulo": "Docker", "texto": "Usou em estudo."})
+    id_ = cliente.get("/api/painel").json()["fatos"][0]["id"]
+    novo = {"titulo": "Docker", "texto": "Usou por 2 anos."}
+    assert cliente.put(f"/api/painel/fatos/{id_}", json=novo).status_code == 200
+    (fato,) = cliente.get("/api/painel").json()["fatos"]
+    assert fato["texto"] == "Usou por 2 anos."
+    cliente.post("/api/painel/sair")
+    assert cliente.get("/api/painel").status_code == 401
+    assert cliente.put(f"/api/painel/fatos/{id_}", json=novo).status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("caminho", "dados"),
+    [
+        ("/api/duvida", {"pergunta": "Kubernetes?", "contato": "(11) 91234-5678"}),
+        ("/api/contato", {"nome": "Ana", "email": "ana@empresa.com", "texto": "Oi"}),
+    ],
+)
+def test_falha_no_email_avisa_a_pessoa_e_nada_fica_gravado(cliente, monkeypatch, caplog, caminho, dados):
     def fora_do_ar(*_, **__):
-        raise OSError
+        raise OSError("falha com ana@empresa.com")
 
     monkeypatch.setattr(correio.smtplib, "SMTP_SSL", fora_do_ar)
-    dados = {"pergunta": "Kubernetes?", "contato": "(11) 91234-5678"}
-    assert cliente.post("/api/duvida", json=dados).status_code == 200
+    r = cliente.post(caminho, json=dados)
+    assert (r.status_code, r.json()["detail"]) == (502, "sem_envio")
+    assert not any(x in tudo_gravado() + caplog.text for x in ("91234", "ana@empresa.com"))
+
+
+def test_ia_nao_recebe_dados_pessoais(cliente, monkeypatch):
+    modelo = usar(monkeypatch, ModeloFalso(rascunho("Bruno ainda não fala inglês.")))
+    texto = "Inglês? ana@empresa.com, (11) 91234-5678, linkedin.com/in/ana"
+    fala = {"autor": "visitante", "texto": texto}
+    cliente.post("/api/perguntar", json={"texto": texto, "historico": [fala]})
+    enviado = str(modelo.pedidos)
+    assert "[e-mail]" in enviado
+    assert not any(x in enviado + tudo_gravado() for x in ("ana@", "91234", "in/ana"))
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("Onde ele estava em 01/02/2020?", "Onde ele estava em 01/02/2020?"),
+        ("O que fez em 2018-2022?", "O que fez em 2018-2022?"),
+        ("E entre 2018 - 2022?", "E entre 2018 - 2022?"),
+        ("CPF 123.456.789-09", "CPF [número]"),
+        ("Ligue 11912345678", "Ligue [número]"),
+        ("+55 (11) 91234-5678", "[número]"),
+    ],
+)
+def test_oculta_documentos_mas_nao_datas(texto, esperado):
+    assert banco.ocultar_pessoais(texto) == esperado
+
+
+def test_apaga_conversas_escolhidas_ou_todas(cliente):
+    banco.preparar()
+    for n in range(4):
+        banco.registrar_conversa(f"Pergunta {n}", "Resposta", "respondida", "")
+    assert cliente.post("/api/painel/conversas/apagar", json={}).status_code == 401
     cliente.post("/api/painel/entrar", json={"senha": SENHA})
-    assert len(cliente.get("/api/painel").json()["mensagens"]) == 1
+    ids = {c["pergunta"]: c["id"] for c in cliente.get("/api/painel").json()["conversas"]}
+
+    def restam():
+        return {c["pergunta"] for c in cliente.get("/api/painel").json()["conversas"]}
+
+    cliente.post("/api/painel/conversas/apagar", json={"ids": []})
+    assert len(restam()) == 4
+    cliente.post("/api/painel/conversas/apagar", json={"ids": [ids["Pergunta 0"], ids["Pergunta 1"]]})
+    assert restam() == {"Pergunta 2", "Pergunta 3"}
+    assert cliente.post("/api/painel/fatos/apagar", json={}).status_code in (404, 405, 422)
+    cliente.post("/api/painel/conversas/apagar", json={"ids": None})
+    assert restam() == set()
+
+
+def test_restaura_a_copia_sem_duplicar(cliente):
+    cliente.post("/api/painel/entrar", json={"senha": SENHA})
+    cliente.post("/api/painel/fatos", json={"titulo": "Docker", "texto": "Usa."})
+    copia = [{"titulo": "Docker", "texto": "Usa."}, {"titulo": "Go", "texto": "Estudou."}]
+    for _ in range(2):
+        assert cliente.post("/api/painel/fatos/restaurar", json={"fatos": copia}).status_code == 200
+    assert sorted(f["titulo"] for f in cliente.get("/api/painel").json()["fatos"]) == ["Docker", "Go"]
+    assert cliente.post("/api/painel/fatos/restaurar", json={"fatos": None}).status_code == 422
+
+
+def test_copia_do_cookie_nao_vale_depois_de_sair_nem_de_trocar_a_senha(cliente, monkeypatch):
+    def entrar():
+        cliente.post("/api/painel/entrar", json={"senha": SENHA})
+        return cliente.cookies["sessao"]
+
+    copia = entrar()
+    assert copia not in tudo_gravado()
+    cliente.post("/api/painel/sair")
+    cliente.cookies.set("sessao", copia)
+    assert cliente.get("/api/painel").status_code == 401
+    cliente.cookies.clear()
+    entrar()
+    monkeypatch.setattr(config, "PAINEL_SENHA", "outra-senha-bem-longa")
+    assert cliente.get("/api/painel").status_code == 401
+
+
+def test_recusa_pedido_grande_demais(cliente):
+    assert cliente.post("/api/perguntar", content=b"x" * 1_000_001).status_code == 413
+    assert cliente.post("/api/perguntar", content=iter([b"{}"])).status_code == 413
+
+
+def test_todas_as_rotas_do_painel_exigem_senha(cliente):
+    abertas = {"/api/painel/entrar", "/api/painel/sair"}
+    rotas = [r for r in main.app.routes if r.path.startswith("/api/painel") and r.path not in abertas]
+    assert len(rotas) >= 7
+    for r in rotas:
+        for metodo in r.methods:
+            caminho = r.path.replace("{tabela}", "conversas").replace("{id_}", "x")
+            corpo = {"titulo": "x", "texto": "x", "fatos": []}
+            assert cliente.request(metodo, caminho, json=corpo).status_code == 401, caminho
 
 
 @pytest.mark.parametrize(
